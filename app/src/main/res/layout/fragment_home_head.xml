@@ -16,7 +16,7 @@
     <FrameLayout
         android:id="@+id/home_preview_viewpager_text"
         android:layout_width="match_parent"
-        android:layout_height="500dp">
+        android:layout_height="520dp">
 
         <androidx.viewpager2.widget.ViewPager2
             android:id="@+id/home_preview_viewpager"
@@ -27,6 +27,22 @@
         </androidx.viewpager2.widget.ViewPager2>
 
         <include layout="@layout/loading_hero_banner" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="220dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/kloud_hero_scrim"
+            android:clickable="false"
+            android:focusable="false" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="110dp"
+            android:layout_gravity="top"
+            android:background="@drawable/kloud_hero_top_scrim"
+            android:clickable="false"
+            android:focusable="false" />
 
         <LinearLayout
             android:id="@+id/home_padding"
@@ -52,7 +68,7 @@
                 android:textColorHint="@color/white"
                 app:closeIcon="@drawable/ic_baseline_close_24"
                 app:iconifiedByDefault="true"
-                app:queryBackground="@color/transparent"
+                app:queryBackground="@drawable/search_background"
                 app:queryHint="@string/search_hint"
                 app:searchIcon="@drawable/search_icon"
                 tools:ignore="RtlSymmetry" />
@@ -70,8 +86,8 @@
 
                 <androidx.cardview.widget.CardView
                     android:id="@+id/home_head_profile_card"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:layout_gravity="center"
                     android:background="@color/transparent"
                     android:focusable="true"
