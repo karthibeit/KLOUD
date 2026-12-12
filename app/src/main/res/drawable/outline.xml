@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" >
-    <stroke android:width="2dp"
-            android:color="?attr/white"/>
-    <corners
-            android:bottomLeftRadius="@dimen/rounded_image_radius"
-            android:bottomRightRadius="@dimen/rounded_image_radius"
-            android:topLeftRadius="@dimen/rounded_image_radius"
-            android:topRightRadius="@dimen/rounded_image_radius" />
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#1F6D7CFF" />
+    <stroke android:width="3dp" android:color="@color/kloudFocus" />
+    <corners android:radius="@dimen/rounded_image_radius" />
 </shape>

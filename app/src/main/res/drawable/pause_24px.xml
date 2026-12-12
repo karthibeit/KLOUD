@@ -1,10 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp"
-    android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
     android:tint="#fff">
-  <path
-      android:fillColor="#fff"
-      android:pathData="M520,760L520,200L760,200L760,760L520,760ZM200,760L200,200L440,200L440,760L200,760ZM600,680L680,680L680,280L600,280L600,680ZM280,680L360,680L360,280L280,280L280,680ZM280,280L280,280L280,680L280,680L280,280ZM600,280L600,280L600,680L600,680L600,280Z"/>
+    <path android:pathData="M7,5h3.2a1,1 0,0 1,1 1v12a1,1 0,0 1,-1 1H7a1,1 0,0 1,-1 -1V6a1,1 0,0 1,1 -1z" android:fillColor="#FFFFFF"/>
+    <path android:pathData="M13.8,5H17a1,1 0,0 1,1 1v12a1,1 0,0 1,-1 1h-3.2a1,1 0,0 1,-1 -1V6a1,1 0,0 1,1 -1z" android:fillColor="#FFFFFF"/>
 </vector>

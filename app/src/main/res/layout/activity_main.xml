@@ -19,6 +19,7 @@
             android:background="?attr/primaryGrayBackground"
             android:descendantFocusability="afterDescendants"
             app:itemIconTint="@color/item_select_color"
+            app:itemActiveIndicatorStyle="@style/KloudNavIndicator"
             app:itemTextColor="@color/item_select_color"
             app:headerLayout="@layout/rail_header"
             app:labelVisibilityMode="unlabeled"
@@ -42,6 +43,7 @@
             android:background="?attr/primaryGrayBackground"
 
             app:itemIconTint="@color/item_select_color"
+            app:itemActiveIndicatorStyle="@style/KloudNavIndicator"
             app:itemTextColor="@color/item_select_color"
 
             app:layout_constraintBottom_toBottomOf="parent"
