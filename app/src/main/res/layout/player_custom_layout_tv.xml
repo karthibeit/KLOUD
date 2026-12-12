@@ -1076,42 +1076,32 @@
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp">
 
-                    <TextView
+                    <ImageView
                         android:id="@+id/player_volume_boost_toggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
                         android:layout_marginEnd="10dp"
-                        android:background="@drawable/kloud_chip_off"
+                        android:background="@drawable/kloud_icon_chip_off"
                         android:clickable="true"
+                        android:contentDescription="Volume boost"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:nextFocusRight="@id/player_night_mode_toggle"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp"
-                        android:paddingTop="10dp"
-                        android:paddingBottom="10dp"
-                        android:text="Volume boost: OFF"
-                        android:textColor="@color/white"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
+                        android:padding="14dp"
+                        android:src="@drawable/kloud_ic_volume_boost" />
 
-                    <TextView
+                    <ImageView
                         android:id="@+id/player_night_mode_toggle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/kloud_chip_off"
+                        android:layout_width="60dp"
+                        android:layout_height="60dp"
+                        android:background="@drawable/kloud_icon_chip_off"
                         android:clickable="true"
+                        android:contentDescription="Night mode"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
                         android:nextFocusLeft="@id/player_volume_boost_toggle"
-                        android:paddingStart="18dp"
-                        android:paddingEnd="18dp"
-                        android:paddingTop="10dp"
-                        android:paddingBottom="10dp"
-                        android:text="Night mode: OFF"
-                        android:textColor="@color/white"
-                        android:textSize="17sp"
-                        android:textStyle="bold" />
+                        android:padding="14dp"
+                        android:src="@drawable/kloud_ic_night_mode" />
                     <View
                         android:layout_width="0dp"
                         android:layout_height="1dp"

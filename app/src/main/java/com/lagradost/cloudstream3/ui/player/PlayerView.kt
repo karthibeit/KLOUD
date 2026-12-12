@@ -188,8 +188,8 @@ class PlayerView @JvmOverloads constructor(
     var playerBuffering: ProgressBar? = null
     var playerBufferingPercent: TextView? = null
     var playerBufferingDetails: TextView? = null
-    var playerVolumeBoostToggle: TextView? = null
-    var playerNightModeToggle: TextView? = null
+    var playerVolumeBoostToggle: ImageView? = null
+    var playerNightModeToggle: ImageView? = null
     private val bufferingHandler = Handler(Looper.getMainLooper())
     private val bufferingRunnable = object : Runnable {
         override fun run() {
@@ -289,16 +289,19 @@ class PlayerView @JvmOverloads constructor(
         val settings = AppSettings(context)
         val boost = settings.player.kloudVolumeBoost.get()
         val night = settings.player.kloudNightMode.get()
+        // Icon-only toggles: indigo fill = ON, translucent + dimmed icon = OFF.
         playerVolumeBoostToggle?.apply {
-            text = if (boost) "Volume boost: ON" else "Volume boost: OFF"
+            contentDescription = if (boost) "Volume boost on" else "Volume boost off"
+            alpha = if (boost) 1f else 0.55f
             setBackgroundResource(
-                if (boost) R.drawable.kloud_chip_on else R.drawable.kloud_chip_off
+                if (boost) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
             )
         }
         playerNightModeToggle?.apply {
-            text = if (night) "Night mode: ON" else "Night mode: OFF"
+            contentDescription = if (night) "Night mode on" else "Night mode off"
+            alpha = if (night) 1f else 0.55f
             setBackgroundResource(
-                if (night) R.drawable.kloud_chip_on else R.drawable.kloud_chip_off
+                if (night) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
             )
         }
     }
