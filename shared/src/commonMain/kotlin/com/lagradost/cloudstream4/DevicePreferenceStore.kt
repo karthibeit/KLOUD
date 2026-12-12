@@ -206,6 +206,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tvSeekOffTime = preferences.getInt("android_tv_interface_off_seek_key", 10)
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", false)
     val kloudKidsMode = preferences.getBoolean("kloud_kids_mode", false)
+    val kloudSceneSkip = preferences.getBoolean("kloud_scene_skip", false)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

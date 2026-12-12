@@ -38,6 +38,7 @@ import org.jsoup.Jsoup
 object KloudSafety {
 
     const val PREF_KIDS_MODE = "kloud_kids_mode"
+    const val PREF_SCENE_SKIP = "kloud_scene_skip"
 
     data class Scene(
         val rangeText: String,
@@ -57,6 +58,10 @@ object KloudSafety {
     fun isKidsMode(context: Context): Boolean =
         PreferenceManager.getDefaultSharedPreferences(context)
             .getBoolean(PREF_KIDS_MODE, false)
+
+    fun isSceneSkip(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(PREF_SCENE_SKIP, false)
 
     /**
      * Gate a play action behind the safety dialog when kids
@@ -288,5 +293,106 @@ object KloudSafety {
         val safety = Safety(notSafe || scenes.isNotEmpty(), scenes, slug)
         cache[key] = safety
         return safety
+    }
+
+    // ------------------------------------------------------------ scene skip
+
+    /**
+     * Timed scenes to skip for a title: CringeMDB first, then
+     * Filmiway when CringeMDB has no timed scenes. Empty when
+     * neither database has timestamps — never guessed.
+     */
+    fun armedScenes(title: String, year: Int?): List<Scene> {
+        val cringe = try {
+            lookup(title, year)?.scenes
+                ?.filter { it.startSec != null && it.endSec != null }
+                .orEmpty()
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (cringe.isNotEmpty()) return cringe.sortedBy { it.startSec }
+        return try {
+            filmiwayScenes(title, year)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun slugify(title: String): String =
+        title.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+    private var filmiwaySlugs: List<String>? = null
+
+    /** (pageTitle, pageYear, scenes) or null. */
+    private fun filmiwayPage(
+        slug: String
+    ): Triple<String, Int?, List<Scene>>? {
+        val html = try {
+            get("https://www.filmiway.com/movie/$slug/skip-timestamps")
+        } catch (e: Exception) {
+            return null
+        }
+        val data = Regex(
+            """<script id="__NEXT_DATA__" type="application/json">(.*?)</script>""",
+            RegexOption.DOT_MATCHES_ALL
+        ).find(html)?.groupValues?.get(1) ?: return null
+        val pageTitle = Regex(""""Title"\s*:\s*"((?:[^"\\]|\\.)*)"""")
+            .find(data)?.groupValues?.get(1)
+            ?.let { unescapeJsonString(it) } ?: return null
+        val pageYear = Regex(""""year"\s*:\s*"?([0-9]{4})""")
+            .find(data)?.groupValues?.get(1)?.toIntOrNull()
+        val scenes = Regex(
+            """"startSec"\s*:\s*([0-9]+)\s*,\s*"endSec"\s*:\s*([0-9]+)"""
+        ).findAll(data).mapNotNull { m ->
+            val start = m.groupValues[1].toIntOrNull()
+            val end = m.groupValues[2].toIntOrNull()
+            if (start == null || end == null || end <= start) {
+                null
+            } else {
+                Scene(
+                    rangeText = "$start-$end",
+                    startSec = start,
+                    endSec = end,
+                    category = "",
+                    intensity = "",
+                    description = "",
+                )
+            }
+        }.toList().sortedBy { it.startSec }
+        return Triple(pageTitle, pageYear, scenes)
+    }
+
+    private fun filmiwayScenes(title: String, year: Int?): List<Scene> {
+        val cleaned = cleanTitle(title)
+        fun matches(page: Triple<String, Int?, List<Scene>>?): Boolean =
+            page != null && cleanTitle(page.first) == cleaned &&
+                (year == null || page.second == year)
+
+        val direct = filmiwayPage(slugify(title))
+        if (matches(direct)) return direct!!.third
+
+        val slugs = filmiwaySlugs ?: try {
+            Regex("""/movie/([^/<]+)/skip-timestamps""")
+                .findAll(get("https://www.filmiway.com/sitemap-movies.xml"))
+                .map { it.groupValues[1] }.toList()
+                .also { filmiwaySlugs = it }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        val candidates = slugs
+            .filter { cleanTitle(it.replace("-", " ")) == cleaned }
+            .mapNotNull { slug -> filmiwayPage(slug)?.let { slug to it } }
+            .filter { cleanTitle(it.second.first) == cleaned }
+        for ((_, page) in candidates) {
+            if (year == null || page.second == year) return page.third
+        }
+        if (year != null) {
+            val near = candidates.filter {
+                it.second.second != null &&
+                    kotlin.math.abs(it.second.second!! - year) == 1
+            }
+            if (near.size == 1) return near[0].second.third
+        }
+        return emptyList()
     }
 }

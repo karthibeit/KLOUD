@@ -235,5 +235,10 @@
             android:key="kloud_kids_mode"
             android:summary="Before a movie plays, check CringeMDB for flagged scenes and ask Play or Cancel"
             android:title="Kloud kids mode" />
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="kloud_scene_skip"
+            android:summary="Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps"
+            android:title="Kloud scene skip" />
     </PreferenceCategory>
 </PreferenceScreen>

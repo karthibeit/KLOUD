@@ -77,6 +77,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Before a movie plays, check CringeMDB for flagged scenes and ask Play or Cancel",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudSceneSkip,
+                        title = "Kloud scene skip",
+                        subtitle = "Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps",
+                        icon = painterResource(R.drawable.skip_next_24px),
+                    ),
                 ),
             ),
             Preference.PreferenceGroup(

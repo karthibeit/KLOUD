@@ -51,6 +51,8 @@ import com.lagradost.cloudstream3.APIHolder.getApiFromNameNull
 import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.showToast
+import com.lagradost.cloudstream3.isEpisodeBased
+import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.getAniListId
 import com.lagradost.cloudstream3.LoadResponse.Companion.getImdbId
@@ -65,7 +67,6 @@ import com.lagradost.cloudstream3.databinding.FragmentPlayerBinding
 import com.lagradost.cloudstream3.databinding.PlayerSelectSourceAndSubsBinding
 import com.lagradost.cloudstream3.databinding.PlayerSelectTracksBinding
 import com.lagradost.cloudstream3.isAnimeOp
-import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.cloudstream3.isLiveStream
 import com.lagradost.cloudstream3.isMovieType
 import com.lagradost.cloudstream3.mvvm.Resource
@@ -2103,6 +2104,59 @@ class GeneratorPlayer : FullScreenPlayer() {
     var skipIndex = 0
     private var autoSkipJob: Job? = null
 
+    // ------------------------------------------------------------ Kloud scene skip
+
+    private var kloudSkipJob: Job? = null
+    private var kloudSkipKey: String? = null
+
+    /**
+     * When Kloud scene skip is on, arm CringeMDB/Filmiway timed
+     * scenes for the current movie and seek past each one as
+     * playback reaches it. Re-arms per player instance (episode
+     * change); movies only.
+     */
+    private fun startKloudSceneSkip(instance: Int) {
+        val ctx = context ?: return
+        if (!KloudSafety.isSceneSkip(ctx)) return
+        val response = viewModel.state.generatorState?.response ?: return
+        if (response.isEpisodeBased()) return
+        val key = "$instance|${response.name}|${response.year}"
+        if (key == kloudSkipKey && kloudSkipJob?.isActive == true) return
+        kloudSkipKey = key
+        kloudSkipJob?.cancel()
+        kloudSkipJob = viewLifecycleOwner.lifecycleScope.launch {
+            val scenes = kotlinx.coroutines.withContext(
+                kotlinx.coroutines.Dispatchers.IO
+            ) {
+                KloudSafety.armedScenes(response.name, response.year)
+            }
+            if (scenes.isEmpty()) {
+                showToast(
+                    "Kloud scene skip: no scene timestamps found for " +
+                        response.name
+                )
+                return@launch
+            }
+            showToast(
+                "Kloud scene skip: ${scenes.size} scene(s) armed"
+            )
+            val ranges = scenes.mapNotNull { scene ->
+                val start = scene.startSec ?: return@mapNotNull null
+                val end = scene.endSec ?: return@mapNotNull null
+                (start * 1000L) to (end * 1000L)
+            }
+            while (isActive) {
+                delay(500)
+                val pos = player.getPosition() ?: continue
+                val hit = ranges.firstOrNull { (start, end) ->
+                    pos in (start - 1500) until end
+                } ?: continue
+                player.seekTo(hit.second + 500)
+                showToast("Kloud: scene skipped")
+            }
+        }
+    }
+
     /**
      * Timestamp the user declined by interacting with the player during its
      * countdown. Never auto-skip it again.
@@ -2500,6 +2554,7 @@ class GeneratorPlayer : FullScreenPlayer() {
         observe(viewModel.currentStamps) { (stamps, instance) ->
             if (instance != viewModel.state.instance) return@observe // Outdated observe
             player.addTimeStamps(stamps)
+            startKloudSceneSkip(instance)
         }
 
         observe(viewModel.currentSubtitles) { (subtitles, instance) ->
