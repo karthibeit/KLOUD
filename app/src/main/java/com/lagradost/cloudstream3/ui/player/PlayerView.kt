@@ -185,6 +185,15 @@ class PlayerView @JvmOverloads constructor(
     var playerPausePlayHolderHolder: FrameLayout? = null
     var playerPausePlay: ImageView? = null
     var playerBuffering: ProgressBar? = null
+    var playerBufferingPercent: TextView? = null
+    var playerBufferingDetails: TextView? = null
+    private val bufferingHandler = Handler(Looper.getMainLooper())
+    private val bufferingRunnable = object : Runnable {
+        override fun run() {
+            updateBufferingDetails()
+            bufferingHandler.postDelayed(this, 500)
+        }
+    }
     /** The Media3/ExoPlayer [androidx.media3.ui.PlayerView] widget. */
     var exoPlayerView: androidx.media3.ui.PlayerView? = null
     var piphide: FrameLayout? = null
@@ -242,6 +251,8 @@ class PlayerView @JvmOverloads constructor(
         exoRewText = root.findViewById(R.id.exo_rew_text)
         piphide = root.findViewById(R.id.piphide)
         playerBuffering = root.findViewById(R.id.player_buffering)
+        playerBufferingPercent = root.findViewById(R.id.player_buffering_percent)
+        playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -568,6 +579,41 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
+    private fun formatBufferTime(ms: Long): String {
+        val totalSec = (ms / 1000).coerceAtLeast(0)
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val sec = totalSec % 60
+        return if (h > 0) {
+            "%d:%02d:%02d".format(h, m, sec)
+        } else {
+            "%d:%02d".format(m, sec)
+        }
+    }
+
+    private fun updateBufferingDetails() {
+        val percent = player.getBufferedPercentage()
+        playerBufferingPercent?.text =
+            if (percent != null) "$percent%" else "…"
+        val pos = player.getPosition()
+        val dur = player.getDuration()
+        val buffered = player.getBufferedPosition()
+        playerBufferingDetails?.text = buildString {
+            append("Buffering…")
+            if (pos != null && dur != null && dur > 0) {
+                append("  ")
+                append(formatBufferTime(pos))
+                append(" / ")
+                append(formatBufferTime(dur))
+            }
+            if (pos != null && buffered != null && buffered > pos) {
+                append("  •  +")
+                append(((buffered - pos) / 1000).coerceAtLeast(0))
+                append("s buffered")
+            }
+        }
+    }
+
     fun updateIsPlaying(wasPlaying: CSPlayerLoading, isPlaying: CSPlayerLoading) {
         val isPlayingRightNow = CSPlayerLoading.IsPlaying == isPlaying
         val isBuffering = CSPlayerLoading.IsBuffering == isPlaying
@@ -585,9 +631,18 @@ class PlayerView @JvmOverloads constructor(
         if (isBuffering) {
             playerPausePlayHolderHolder?.isVisible = false
             playerBuffering?.isVisible = true
+            // Kloud: big buffered percent + details below spinner.
+            playerBufferingPercent?.isVisible = true
+            playerBufferingDetails?.isVisible = true
+            updateBufferingDetails()
+            bufferingHandler.removeCallbacks(bufferingRunnable)
+            bufferingHandler.postDelayed(bufferingRunnable, 500)
         } else {
             playerPausePlayHolderHolder?.isVisible = true
             playerBuffering?.isVisible = false
+            playerBufferingPercent?.isVisible = false
+            playerBufferingDetails?.isVisible = false
+            bufferingHandler.removeCallbacks(bufferingRunnable)
 
             if (isPlaying == CSPlayerLoading.IsEnded && isLayout(PHONE)) {
                 playerPausePlay?.setImageResource(R.drawable.ic_baseline_replay_24)

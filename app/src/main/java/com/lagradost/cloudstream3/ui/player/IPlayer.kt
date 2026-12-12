@@ -215,6 +215,10 @@ interface IPlayer {
     fun getDuration(): Long?
     /** Current player position in milliseconds */
     fun getPosition(): Long?
+    /** Buffered percentage of duration (0-100), if known */
+    fun getBufferedPercentage(): Int? = null
+    /** Buffered position in milliseconds, if known */
+    fun getBufferedPosition(): Long? = null
 
     fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
     fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI)

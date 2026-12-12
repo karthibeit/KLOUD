@@ -2731,6 +2731,37 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
             }
 
+            // Kloud: big link count + loading details below it,
+            // readable from couch distance on TV.
+            binding.overlayLoadingCount.text = usableLinks.toString()
+            val totalLinks = sortedLinks.size
+            val bestQuality = sortedLinks
+                .filter { it.shouldUseLink }
+                .mapNotNull { it.link.first?.quality }
+                .maxOrNull()
+            val sources = sortedLinks
+                .filter { it.shouldUseLink }
+                .mapNotNull { it.link.first?.source?.takeIf { src -> src.isNotBlank() } }
+                .distinct()
+            binding.overlayLoadingDetails.text = buildString {
+                if (totalLinks == 0) {
+                    append("Searching for links…")
+                } else {
+                    append("$usableLinks links ready")
+                    append(" • $totalLinks found")
+                    if (bestQuality != null && bestQuality > 0) {
+                        append(" • best ${Qualities.getStringByInt(bestQuality)}")
+                    }
+                    if (sources.isNotEmpty()) {
+                        append("\n")
+                        append(sources.take(3).joinToString(", "))
+                        if (sources.size > 3) {
+                            append(" +${sources.size - 3} more")
+                        }
+                    }
+                }
+            }
+
             safe {
                 if (!isPlayerActive.get() && viewModel.state.links.any { link ->
                         getLinkPriority(currentQualityProfile, link.first) >=
