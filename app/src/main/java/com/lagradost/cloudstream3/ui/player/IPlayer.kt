@@ -173,6 +173,8 @@ data class VideoTrack(
     val width: Int?,
     val height: Int?,
     override val sampleMimeType: String?,
+    val frameRate: Float? = null,
+    val bitrate: Int? = null,
 ) : Track
 
 data class AudioTrack(

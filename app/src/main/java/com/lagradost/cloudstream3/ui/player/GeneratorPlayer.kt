@@ -2135,11 +2135,55 @@ class GeneratorPlayer : FullScreenPlayer() {
             text = stats
             isVisible = showMediaInfo && stats.isNotBlank()
         }
+        updateActualResolutionBadge(videoTrack)
+    }
+
+    /**
+     * Kloud: actual playing resolution from the ExoPlayer track
+     * format — link/title labels often claim a wrong resolution,
+     * so never show the claimed label as if it were actual.
+     */
+    private fun updateActualResolutionBadge(
+        videoTrack: com.lagradost.cloudstream3.ui.player.VideoTrack?
+    ) {
+        val width = videoTrack?.width?.takeIf { it > 0 }
+        val height = videoTrack?.height?.takeIf { it > 0 }
+        playerBinding?.playerActualResolution?.apply {
+            if (width == null || height == null) {
+                isVisible = false
+                return@apply
+            }
+            // Friendly tier from both dimensions so cropped
+            // movies (e.g. 3840x1600) still read as 2160p.
+            fun tier(w: Int, h: Int): String = when {
+                w >= 3500 || h >= 2000 -> "2160p"
+                w >= 2400 || h >= 1300 -> "1440p"
+                w >= 1800 || h >= 1000 -> "1080p"
+                w >= 1200 || h >= 700 -> "720p"
+                w >= 800 || h >= 460 -> "480p"
+                else -> "${h}p"
+            }
+            val parts = mutableListOf(
+                "Actual: ${width}×${height}",
+                tier(width, height)
+            )
+            videoCodecName(videoTrack.sampleMimeType)
+                ?.takeIf { it.isNotBlank() }?.let { parts += it }
+            videoTrack.frameRate?.takeIf { it > 0 }?.let {
+                parts += "${it.toInt()}fps"
+            }
+            videoTrack.bitrate?.takeIf { it > 0 }?.let {
+                parts += "%.1f Mbps".format(it / 1_000_000.0)
+            }
+            text = parts.joinToString(" • ")
+            isVisible = true
+        }
     }
 
     override fun playerDimensionsLoaded(width: Int, height: Int) {
         super.playerDimensionsLoaded(width, height)
         setPlayerDimen(width to height)
+        updatePlayerInfo()
     }
 
     private fun unwrapBundle(savedInstanceState: Bundle?) {

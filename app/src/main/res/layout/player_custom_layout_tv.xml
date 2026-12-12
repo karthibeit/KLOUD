@@ -425,6 +425,7 @@
                         tools:text="HEVC • English • 5.1 • E-AC3" />
 
 
+
                     <FrameLayout
                         android:id="@+id/player_episode_filler_holder"
                         android:layout_width="wrap_content"
@@ -1067,12 +1068,13 @@
                 <!-- Kloud: volume boost / night mode toggles below seek bar -->
                 <LinearLayout
                     android:id="@+id/player_audio_toggles"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
                     android:layout_marginTop="4dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="16dp">
 
                     <TextView
                         android:id="@+id/player_volume_boost_toggle"
@@ -1110,6 +1112,30 @@
                         android:textColor="@color/white"
                         android:textSize="17sp"
                         android:textStyle="bold" />
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <!-- Kloud: ACTUAL playing resolution, right bottom below seek bar -->
+                    <TextView
+                        android:id="@+id/player_actual_resolution"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/kloud_chip_off"
+                        android:focusable="false"
+                        android:gravity="end"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="5dp"
+                        android:paddingBottom="5dp"
+                        android:textColor="@color/white"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="Actual: 1920×1080 • 1080p • HEVC"
+                        tools:visibility="visible" />
+
                 </LinearLayout>
 
                 <HorizontalScrollView
