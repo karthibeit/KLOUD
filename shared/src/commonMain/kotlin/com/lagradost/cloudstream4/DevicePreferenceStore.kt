@@ -209,6 +209,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudSceneSkip = preferences.getBoolean("kloud_scene_skip", false)
     val kloudAutoTamilAudio = preferences.getBoolean("kloud_auto_tamil_audio", true)
     val kloudAutoEnglishSubs = preferences.getBoolean("kloud_auto_english_subs", true)
+    val kloudSubOffsetMs = preferences.getInt("kloud_sub_offset_ms", 0)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

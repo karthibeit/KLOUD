@@ -596,8 +596,13 @@ class GeneratorPlayer : FullScreenPlayer() {
         if (!sameEpisode) {
             player.addTimeStamps(emptyList()) // clear stamps
             resetSkipButton()
-            // Resets subtitle delay, as we watch some other content
-            player.setSubtitleOffset(0)
+            // Reset subtitle delay to the Kloud default offset
+            // (Settings -> Player -> Kloud), as we watch other content.
+            // The in-player offset dialog still adjusts this session.
+            val kloudOffset = context?.let {
+                AppSettings(it).player.kloudSubOffsetMs.get()
+            } ?: 0
+            player.setSubtitleOffset(kloudOffset.toLong())
         }
     }
 

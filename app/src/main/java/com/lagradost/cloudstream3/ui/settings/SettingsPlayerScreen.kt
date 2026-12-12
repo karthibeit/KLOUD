@@ -17,6 +17,7 @@ import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
 import com.lagradost.cloudstream3.kloud.KloudSafety
+import com.lagradost.cloudstream3.kloud.KloudSubtitleStyle
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFolderSize
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
@@ -96,6 +97,26 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Select English subtitles automatically when available",
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.kloudSubOffsetMs,
+                        title = "Subtitle offset (default)",
+                        subtitle = "Applied at playback start; adjust live in player",
+                        icon = painterResource(R.drawable.subtitles_gear_24px),
+                        entries = (-5000..5000 step 250).associateWith { ms ->
+                            when {
+                                ms == 0 -> "0 ms (off)"
+                                ms > 0 -> "+$ms ms (later)"
+                                else -> "$ms ms (earlier)"
+                            }
+                        },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Subtitle style",
+                        subtitle = KloudSubtitleStyle.summary(),
+                        icon = painterResource(R.drawable.subtitles_gear_24px),
+                        onClick = {
+                            activity?.let { KloudSubtitleStyle.showDialog(it) }
+                        }),
                     Preference.PreferenceItem.TextPreference(
                         title = "Parent PIN",
                         subtitle = KloudSafety.parentPinSummary(context),
