@@ -69,6 +69,17 @@ object SettingsPlayerScreen : SearchableSettings {
 
         return persistentListOf(
             Preference.PreferenceGroup(
+                title = "Kloud",
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudKidsMode,
+                        title = "Kloud kids mode",
+                        subtitle = "Before a movie plays, check CringeMDB for flagged scenes and ask Play or Cancel",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                ),
+            ),
+            Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_subtitles),
                 preferenceItems = persistentListOf(
                     Preference.PreferenceItem.TextPreference(
