@@ -781,15 +781,16 @@
     </style>
 
     <style name="BlackButton" parent="NiceButton">
-        <item name="strokeColor">?attr/textColor</item>
-        <item name="backgroundTint">?attr/iconGrayBackground</item>
+        <item name="strokeColor">@color/kloudSurfaceStroke</item>
+        <item name="backgroundTint">?attr/boxItemBackground</item>
         <item name="iconTint">?attr/textColor</item>
         <item name="android:textColor">?attr/textColor</item>
         <item name="rippleColor">@color/black_button_ripple</item>
     </style>
 
     <style name="SmallBlackButton" parent="BlackButton">
-        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_height">28dp</item>
+        <item name="cornerRadius">14dp</item>
         <item name="android:layout_width">wrap_content</item>
         <item name="android:textSize">12sp</item>
         <item name="android:layout_marginStart">0dp</item>

@@ -269,7 +269,7 @@
                 <FrameLayout
                     android:id="@+id/result_top_holder"
                     android:layout_width="match_parent"
-                    android:layout_height="200dp">
+                    android:layout_height="270dp">
 
                     <FrameLayout
                         android:id="@+id/result_smallscreen_holder"
@@ -295,9 +295,9 @@
 
                         <View
                             android:layout_width="match_parent"
-                            android:layout_height="60dp"
+                            android:layout_height="150dp"
                             android:layout_gravity="bottom"
-                            android:background="@drawable/background_shadow" />
+                                    android:background="@drawable/background_shadow" />
 
                         <ImageView
                             android:id="@+id/background_poster_watermark_badge"
@@ -343,8 +343,8 @@
 
                             <ImageView
                                 android:id="@+id/result_poster"
-                                android:layout_width="100dp"
-                                android:layout_height="140dp"
+                                android:layout_width="112dp"
+                                android:layout_height="162dp"
                                 android:layout_gravity="bottom"
                                 android:contentDescription="@string/result_poster_img_des"
                                 android:foreground="@drawable/outline_drawable"
@@ -364,7 +364,8 @@
                                 android:layout_marginBottom="5dp"
                                 android:maxLines="2"
                                 android:textColor="?attr/textColor"
-                                android:textSize="20sp"
+                                android:textSize="26sp"
+                                android:lineSpacingMultiplier="1.05"
                                 android:textStyle="bold"
                                 tools:text="The Perfect Run The Perfect Run" />
 
@@ -428,9 +429,10 @@
                                     android:maxLines="10"
                                     android:nextFocusUp="@id/result_back"
                                     android:nextFocusDown="@id/result_bookmark_Button"
-                                    android:paddingTop="5dp"
-                                    android:textColor="?attr/textColor"
-                                    android:textSize="15sp"
+                                    android:paddingTop="8dp"
+                                    android:lineSpacingMultiplier="1.25"
+                                    android:textColor="?attr/grayTextColor"
+                                    android:textSize="15.5sp"
                                     tools:text="Ryan Quicksave Romano is an eccentric adventurer with a strange power: he can create a save-point in time and redo his life whenever he dies. Arriving in New Rome, the glitzy capital of sin of a rebuilding Europe, he finds the city torn between mega-corporations, sponsored heroes, superpowered criminals, and true monsters. It's a time of chaos, where potions can grant the power to rule the world and dangers lurk everywhere. " />
 
                                 <ImageView
