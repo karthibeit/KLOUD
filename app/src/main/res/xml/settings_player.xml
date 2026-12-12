@@ -228,4 +228,12 @@
             app:seekBarIncrement="5"
             app:showSeekBarValue="true" />
     </PreferenceCategory>
+
+    <PreferenceCategory android:title="Kloud">
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="kloud_kids_mode"
+            android:summary="Before a movie plays, check CringeMDB for flagged scenes and ask Play or Cancel"
+            android:title="Kloud kids mode" />
+    </PreferenceCategory>
 </PreferenceScreen>

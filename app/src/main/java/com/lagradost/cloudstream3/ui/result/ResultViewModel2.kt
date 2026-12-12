@@ -54,6 +54,7 @@ import com.lagradost.cloudstream3.actions.AlwaysAskAction
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
 import com.lagradost.cloudstream3.amap
 import com.lagradost.cloudstream3.isEpisodeBased
+import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.isLiveStream
 import com.lagradost.cloudstream3.metaproviders.SyncRedirector
 import com.lagradost.cloudstream3.mvvm.Resource
@@ -1562,12 +1563,15 @@ class ResultViewModel2 : ViewModel() {
                         callback = {},
                         subtitleCallback = {})
                 } else {
-                    activity?.navigate(
-                        R.id.global_to_navigation_player,
-                        GeneratorPlayer.newInstance(
-                            generator, index,list
+                    // Kloud: kids-mode safety alert before play.
+                    KloudSafety.maybeWarn(activity, currentResponse) {
+                        activity?.navigate(
+                            R.id.global_to_navigation_player,
+                            GeneratorPlayer.newInstance(
+                                generator, index, list
+                            )
                         )
-                    )
+                    }
                 }
             }
 

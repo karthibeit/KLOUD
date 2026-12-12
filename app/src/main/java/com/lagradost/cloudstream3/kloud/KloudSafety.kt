@@ -1,0 +1,292 @@
+package com.lagradost.cloudstream3.kloud
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.widget.Toast
+import androidx.preference.PreferenceManager
+import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.isEpisodeBased
+import java.net.InetAddress
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.jsoup.Jsoup
+
+/**
+ * Kloud kids-mode safety alert.
+ *
+ * When kids mode is on (Settings -> Player -> Kloud kids mode),
+ * pressing play on a movie first checks CringeMDB — a keyless
+ * community database of flagged scenes — and shows a dialog:
+ * NOT SAFE with the flagged scenes, no flagged scenes reported,
+ * or no safety data. The parent then chooses Play or Cancel.
+ * Series/episodes are not checked (CringeMDB covers movies).
+ *
+ * Matching is strict (cleaned title equal, year equal when
+ * known; a one-year-off candidate only when it is the unique
+ * exact-title candidate) so another movie's scenes are never
+ * attached. "No flagged scenes" means nobody has reported any
+ * yet — it is not a guarantee, and the dialog says so.
+ *
+ * Network uses DNS-over-HTTPS fallback because cringemdb.com
+ * does not resolve on Karthi's home DNS (proven on-device).
+ */
+object KloudSafety {
+
+    const val PREF_KIDS_MODE = "kloud_kids_mode"
+
+    data class Scene(
+        val rangeText: String,
+        val startSec: Int?,
+        val endSec: Int?,
+        val category: String,
+        val intensity: String,
+        val description: String,
+    )
+
+    data class Safety(
+        val notSafe: Boolean,
+        val scenes: List<Scene>,
+        val slug: String,
+    )
+
+    fun isKidsMode(context: Context): Boolean =
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean(PREF_KIDS_MODE, false)
+
+    /**
+     * Gate a play action behind the safety dialog when kids
+     * mode is on and the response is a movie. Otherwise runs
+     * [proceed] immediately.
+     */
+    fun maybeWarn(
+        activity: Activity?,
+        response: LoadResponse?,
+        proceed: () -> Unit,
+    ) {
+        if (activity == null || response == null ||
+            response.isEpisodeBased() || !isKidsMode(activity)
+        ) {
+            proceed()
+            return
+        }
+        val title = response.name
+        val year = response.year
+        Toast.makeText(
+            activity, "Kloud: checking kids safety…", Toast.LENGTH_SHORT
+        ).show()
+        Thread {
+            val safety = try {
+                lookup(title, year)
+            } catch (e: Exception) {
+                null
+            }
+            activity.runOnUiThread {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    return@runOnUiThread
+                }
+                showDialog(activity, title, year, safety, proceed)
+            }
+        }.start()
+    }
+
+    private fun showDialog(
+        activity: Activity,
+        title: String,
+        year: Int?,
+        safety: Safety?,
+        proceed: () -> Unit,
+    ) {
+        val titleYear = if (year != null) "$title ($year)" else title
+        val (heading, body) = when {
+            safety == null -> "⚠ Kids safety — no data" to
+                "No CringeMDB safety data found for $titleYear.\n\n" +
+                "That does not mean it is safe — most Tamil titles " +
+                "simply have no page yet."
+            safety.notSafe -> "⚠ Kids safety — NOT SAFE" to
+                "$titleYear has flagged scenes:\n" +
+                safety.scenes.joinToString("\n") { scene ->
+                    buildString {
+                        append("• ").append(scene.rangeText)
+                        if (scene.category.isNotBlank()) {
+                            append(" · ").append(scene.category)
+                        }
+                        if (scene.intensity.isNotBlank()) {
+                            append(" (").append(scene.intensity).append(")")
+                        }
+                        if (scene.description.isNotBlank()) {
+                            append(" — ").append(scene.description)
+                        }
+                    }
+                }
+            else -> "✔ Kids safety — no flagged scenes" to
+                "No flagged scenes reported for $titleYear on " +
+                "CringeMDB.\n\nCommunity data — nobody reporting a " +
+                "scene is not a guarantee."
+        }
+        AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+            .setTitle(heading)
+            .setMessage(body)
+            .setPositiveButton("Play") { _, _ -> proceed() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    // ------------------------------------------------------------ CringeMDB
+
+    private val userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
+        "AppleWebKit/537.36 (KHTML, like Gecko) " +
+        "Chrome/126.0.0.0 Safari/537.36"
+
+    private val cache = mutableMapOf<String, Safety>()
+
+    private val dohClient = OkHttpClient.Builder()
+        .connectTimeout(6, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(12, TimeUnit.SECONDS)
+        .build()
+
+    private fun dohResolve(hostname: String): List<InetAddress> {
+        val endpoints = listOf(
+            "https://1.1.1.1/dns-query?name=$hostname&type=A",
+            "https://8.8.8.8/resolve?name=$hostname&type=A"
+        )
+        for (url in endpoints) {
+            try {
+                val req = Request.Builder().url(url)
+                    .header("accept", "application/dns-json").build()
+                val text = dohClient.newCall(req).execute()
+                    .use { it.body?.string() }
+                val ips = Regex(""""data"\s*:\s*"(\d+\.\d+\.\d+\.\d+)"""")
+                    .findAll(text ?: "").map {
+                        InetAddress.getByName(it.groupValues[1])
+                    }.toList()
+                if (ips.isNotEmpty()) return ips
+            } catch (e: Exception) {
+                // Fall through to the next resolver.
+            }
+        }
+        return listOf("104.21.52.25", "172.67.194.80").map {
+            InetAddress.getByName(it)
+        }
+    }
+
+    private val dns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            return try {
+                InetAddress.getAllByName(hostname).toList()
+            } catch (e: Exception) {
+                dohResolve(hostname)
+            }
+        }
+    }
+
+    private val client by lazy {
+        OkHttpClient.Builder()
+            .dns(dns)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun get(url: String): String {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", userAgent).build()
+        return client.newCall(req).execute().use { resp ->
+            resp.body?.string()
+                ?: throw IllegalStateException("Empty body for $url")
+        }
+    }
+
+    fun cleanTitle(t: String): String =
+        t.lowercase().replace(Regex("[^a-z0-9 ]"), "")
+            .replace(Regex("\\s+"), " ").trim()
+
+    private fun unescapeJsonString(s: String): String =
+        s.replace("\\/", "/").replace("\\\"", "\"").replace("\\\\", "\\")
+
+    private fun matchSlug(title: String, year: Int?): String? {
+        val searchText = get(
+            "https://cringemdb.com/search?term=" +
+                URLEncoder.encode(title, "UTF-8")
+        )
+        val pairRegex = Regex(
+            """"movie"\s*:\s*"((?:[^"\\]|\\.)*)"\s*,\s*"slug"\s*:\s*"([^"]+)""""
+        )
+        val rawPairs = pairRegex.findAll(searchText).map {
+            unescapeJsonString(it.groupValues[1]) to it.groupValues[2]
+        }.toList()
+        if (rawPairs.isEmpty()) return null
+        val cleaned = cleanTitle(title)
+        val candidates = rawPairs.mapNotNull { (movie, slug) ->
+            val m = Regex("""^(.*?)\s*\((\d{4})""").find(movie)
+                ?: return@mapNotNull null
+            Triple(
+                cleanTitle(m.groupValues[1]),
+                m.groupValues[2].toIntOrNull(), slug
+            )
+        }
+        var slug = candidates.firstOrNull {
+            it.first == cleaned && (year == null || it.second == year)
+        }?.third
+        if (slug == null && year != null) {
+            val near = candidates.filter {
+                it.first == cleaned && it.second != null &&
+                    kotlin.math.abs(it.second!! - year) == 1
+            }.map { it.third }.filter { it.isNotBlank() }.distinct()
+            if (near.size == 1) slug = near[0]
+        }
+        return slug?.takeIf { it.isNotBlank() }
+    }
+
+    /** "1:23:45" or "23:45" to seconds, or null. */
+    fun parseTimeToSec(text: String): Int? {
+        val parts = text.trim().split(":").map { it.toIntOrNull() }
+        if (parts.any { it == null } || parts.isEmpty()) return null
+        return parts.fold(0) { acc, p -> acc * 60 + (p ?: 0) }
+    }
+
+    /** Safety info for a title/year, or null when no page matches. */
+    fun lookup(title: String, year: Int?): Safety? {
+        val key = "$title|$year"
+        cache[key]?.let { return it }
+        val slug = matchSlug(title, year) ?: return null
+        val doc = Jsoup.parse(get("https://cringemdb.com/movie/$slug"))
+        val verdictText = doc.selectFirst("p.help-us")?.text().orEmpty()
+        val notSafe = verdictText.contains("NOT SAFE")
+        val sceneEls = doc.select("article.sg-scene")
+        if (!notSafe && sceneEls.isEmpty() &&
+            !verdictText.contains("SAFE")
+        ) {
+            return null
+        }
+        val scenes = sceneEls.map { scene ->
+            val start = scene.selectFirst(".sg-time strong")
+                ?.text()?.trim().orEmpty()
+            val end = scene.selectFirst(".sg-time span")?.text()?.trim()
+                ?.removePrefix("to ")?.trim().orEmpty()
+            val h3 = scene.selectFirst(".sg-body h3")
+            Scene(
+                rangeText = if (start.isNotBlank() && end.isNotBlank()) {
+                    "$start–$end"
+                } else {
+                    start
+                },
+                startSec = parseTimeToSec(start),
+                endSec = parseTimeToSec(end),
+                category = h3?.ownText()?.trim().orEmpty(),
+                intensity = h3?.selectFirst("small")
+                    ?.text()?.trim().orEmpty(),
+                description = scene.selectFirst(".sg-body p")
+                    ?.text()?.trim().orEmpty(),
+            )
+        }
+        val safety = Safety(notSafe || scenes.isNotEmpty(), scenes, slug)
+        cache[key] = safety
+        return safety
+    }
+}
