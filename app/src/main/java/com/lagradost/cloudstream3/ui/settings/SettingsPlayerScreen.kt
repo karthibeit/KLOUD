@@ -97,6 +97,18 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Select English subtitles automatically when available",
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudVolumeBoost,
+                        title = "Volume boost",
+                        subtitle = "Boost quiet audio (applies on next playback)",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudNightMode,
+                        title = "Night mode",
+                        subtitle = "Compress loud sounds, lift quiet dialogue",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.kloudSubOffsetMs,
                         title = "Subtitle offset (default)",

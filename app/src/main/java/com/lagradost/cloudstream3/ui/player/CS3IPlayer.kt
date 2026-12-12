@@ -600,8 +600,41 @@ class CS3IPlayer : IPlayer {
         }
     }
 
+    // Kloud volume boost (LoudnessEnhancer on the audio session).
+    private var kloudLoudnessEnhancer:
+        android.media.audiofx.LoudnessEnhancer? = null
+
+    private fun applyKloudVolumeBoost(context: Context) {
+        releaseKloudVolumeBoost()
+        try {
+            if (!AppSettings(context).player.kloudVolumeBoost.get()) return
+            val sessionId = exoPlayer?.audioSessionId ?: return
+            if (sessionId == 0) return
+            kloudLoudnessEnhancer =
+                android.media.audiofx.LoudnessEnhancer(sessionId).apply {
+                    setTargetGain(600) // +6 dB in millibels
+                    enabled = true
+                }
+        } catch (t: Throwable) {
+            // Unsupported device/API: playback continues unboosted.
+            logError(t)
+            kloudLoudnessEnhancer = null
+        }
+    }
+
+    private fun releaseKloudVolumeBoost() {
+        try {
+            kloudLoudnessEnhancer?.enabled = false
+            kloudLoudnessEnhancer?.release()
+        } catch (t: Throwable) {
+            logError(t)
+        }
+        kloudLoudnessEnhancer = null
+    }
+
     private fun releasePlayer(saveTime: Boolean = true) {
         Log.i(TAG, "releasePlayer")
+        releaseKloudVolumeBoost()
         eventLooperIndex += 1
         if (saveTime)
             updatedTime()
@@ -1120,7 +1153,10 @@ class CS3IPlayer : IPlayer {
                     // Only create the compressor when the setting is actually enabled.
                     // When it's off, `compressor` stays null and nothing about the audio
                     // pipeline is touched — same behavior as before this feature existed.
-                    val isCompressorEnabled = settings.player.compressorEnabled.get()
+                    // Kloud night mode uses the same dynamic-range
+                    // compressor as the upstream compressor setting.
+                    val isCompressorEnabled = settings.player.compressorEnabled.get() ||
+                        settings.player.kloudNightMode.get()
                     compressor = if (isCompressorEnabled) {
                         DynamicRangeCompressor().apply { restoreSavedSettings() }
                     } else {
@@ -1479,6 +1515,7 @@ class CS3IPlayer : IPlayer {
 
             event(PlayerAttachedEvent(exoPlayer))
             exoPlayer?.prepare()
+            applyKloudVolumeBoost(context)
 
             // For offline fragmented MP4s, FLAG_MERGE_FRAGMENTED_SIDX builds the SIDX seek map
             // incrementally as data is buffered. The initial seek resolves to the nearest merged
