@@ -131,6 +131,8 @@ import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.getImageBitmapFromUrl
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.txt
+import com.lagradost.cloudstream3.utils.videoskip.SkipStamp
+import com.lagradost.cloudstream3.utils.videoskip.SkipType
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.safefile.SafeFile
@@ -2212,6 +2214,67 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
     }
 
+    private var kloudIntroJob: Job? = null
+    private var kloudIntroKey: String? = null
+
+    /**
+     * Kloud skip intro/credits: real skip stamps (AniSkip, IntroDB
+     * etc.) already drive the skip button and optional auto-skip.
+     * When a series episode has NO stamps and the Kloud toggle is
+     * on, inject synthetic stamps so the same D-pad-focusable
+     * button appears: "Skip intro" early (seeks to ~90s) and
+     * "Next episode" in the last ~90s when a next episode exists.
+     * Movies are untouched.
+     */
+    private fun startKloudSkipIntro(
+        realStamps: List<VideoSkipStamp>,
+        instance: Int,
+    ) {
+        val ctx = context ?: return
+        if (realStamps.isNotEmpty()) return
+        if (!AppSettings(ctx).player.kloudSkipIntro.get()) return
+        val response = viewModel.state.generatorState?.response ?: return
+        if (!response.isEpisodeBased()) return
+        val key = "$instance|${response.name}"
+        if (key == kloudIntroKey && kloudIntroJob?.isActive == true) return
+        kloudIntroKey = key
+        kloudIntroJob?.cancel()
+        val introStamp = VideoSkipStamp(
+            timestamp = SkipStamp(
+                type = SkipType.Intro,
+                startMs = 5_000L,
+                endMs = 90_000L,
+            ),
+            skipToNextEpisode = false,
+            source = "Kloud",
+        )
+        player.addTimeStamps(listOf(introStamp))
+        kloudIntroJob = viewLifecycleOwner.lifecycleScope.launch {
+            // Once duration is known, add the credits/next-episode
+            // stamp for the last ~90 seconds.
+            repeat(60) {
+                delay(2000)
+                val duration = player.getDuration() ?: return@repeat
+                if (duration > 300_000L) {
+                    val stamps = mutableListOf(introStamp)
+                    if (nextMeta != null) {
+                        stamps += VideoSkipStamp(
+                            timestamp = SkipStamp(
+                                type = SkipType.Credits,
+                                startMs = duration - 90_000L,
+                                endMs = duration,
+                            ),
+                            skipToNextEpisode = true,
+                            source = "Kloud",
+                        )
+                    }
+                    player.addTimeStamps(stamps)
+                    return@launch
+                }
+            }
+        }
+    }
+
     /**
      * Timestamp the user declined by interacting with the player during its
      * countdown. Never auto-skip it again.
@@ -2610,6 +2673,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             if (instance != viewModel.state.instance) return@observe // Outdated observe
             player.addTimeStamps(stamps)
             startKloudSceneSkip(instance)
+            startKloudSkipIntro(stamps, instance)
         }
 
         observe(viewModel.currentSubtitles) { (subtitles, instance) ->

@@ -98,6 +98,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudSkipIntro,
+                        title = "Skip intro / credits",
+                        subtitle = "Skip button for series intros and credits",
+                        icon = painterResource(R.drawable.skip_next_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudVolumeBoost,
                         title = "Volume boost",
                         subtitle = "Boost quiet audio (applies on next playback)",
