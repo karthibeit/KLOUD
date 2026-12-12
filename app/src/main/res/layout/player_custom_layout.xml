@@ -779,9 +779,9 @@
                         app:layout_constraintBottom_toBottomOf="@id/exo_position"
                         app:layout_constraintEnd_toStartOf="@id/exo_duration"
                         app:layout_constraintStart_toEndOf="@+id/exo_position"
-                        app:played_color="?attr/colorPrimary"
+                        app:played_color="@color/kloudIndigoBright"
 
-                        app:scrubber_color="?attr/colorPrimary"
+                        app:scrubber_color="@color/kloudIndigoBright"
                         app:scrubber_dragged_size="26dp"
                         app:scrubber_enabled_size="24dp"
                         app:unplayed_color="@color/videoProgress" />

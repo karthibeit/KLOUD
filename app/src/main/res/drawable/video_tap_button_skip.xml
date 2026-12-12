@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-        android:color="@color/video_ripple">
-    <item android:id="@android:id/mask" android:height="35dp" android:width="35dp" android:gravity="center">
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#806D7CFF">
+    <item android:height="52dp" android:width="52dp" android:gravity="center">
         <shape android:shape="oval">
-            <solid android:color="@color/video_ripple"/>
+            <solid android:color="#2614172B" />
+            <stroke android:width="1dp" android:color="#4DB9BEE0" />
         </shape>
-        <color android:color="@color/video_ripple"/>
+    </item>
+    <item android:id="@android:id/mask" android:height="52dp" android:width="52dp" android:gravity="center">
+        <shape android:shape="oval"><solid android:color="#806D7CFF" /></shape>
     </item>
 </ripple>
