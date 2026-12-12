@@ -3,6 +3,10 @@ package com.lagradost.cloudstream3.kloud
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.text.InputType
+import android.view.Gravity
+import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.LoadResponse
@@ -42,6 +46,8 @@ object KloudSafety {
     private const val PREF_LAST_TITLE = "kloud_last_safety_title"
     private const val PREF_LAST_VERDICT = "kloud_last_safety_verdict"
     private const val PREF_LAST_DETAILS = "kloud_last_safety_details"
+    private const val PREF_PIN_SALT = "kloud_parent_pin_salt"
+    private const val PREF_PIN_HASH = "kloud_parent_pin_hash"
 
     data class Scene(
         val rangeText: String,
@@ -125,12 +131,198 @@ object KloudSafety {
                 "No flagged scenes reported for $titleYear.\n\n" +
                 "Community data — not a guarantee."
         }
-        AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+        val pinRequired = safety?.notSafe == true && hasParentPin(activity)
+        if (!pinRequired) {
+            AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+                .setTitle(heading)
+                .setMessage(body)
+                .setPositiveButton("Play") { _, _ -> proceed() }
+                .setNegativeButton("Cancel", null)
+                .show()
+            return
+        }
+        // NOT SAFE + parent PIN set: verdict only + PIN entry.
+        // No scene details anywhere in this dialog.
+        val pinInput = pinEditText(activity, "Parent PIN")
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(64, 24, 64, 8)
+            addView(pinInput)
+        }
+        val dialog = AlertDialog.Builder(activity, R.style.AlertDialogCustom)
             .setTitle(heading)
-            .setMessage(body)
-            .setPositiveButton("Play") { _, _ -> proceed() }
+            .setMessage(body + "\n\nEnter parent PIN to play.")
+            .setView(container)
+            .setPositiveButton("Play", null)
             .setNegativeButton("Cancel", null)
-            .show()
+            .create()
+        dialog.setOnShowListener {
+            pinInput.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    if (verifyParentPin(activity, pinInput.text.toString())) {
+                        dialog.dismiss()
+                        proceed()
+                    } else {
+                        pinInput.error = "Wrong PIN"
+                        pinInput.text.clear()
+                        Toast.makeText(
+                            activity, "Wrong PIN", Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+        }
+        dialog.show()
+    }
+
+    // ------------------------------------------------------------ parent PIN
+
+    private fun pinEditText(activity: Activity, hint: String): EditText =
+        EditText(activity).apply {
+            this.hint = hint
+            inputType = InputType.TYPE_CLASS_NUMBER or
+                InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            gravity = Gravity.CENTER
+            textSize = 22f
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setSingleLine(true)
+        }
+
+    private fun pinHash(salt: String, pin: String): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("$salt:$pin".toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    fun hasParentPin(context: Context): Boolean =
+        !PreferenceManager.getDefaultSharedPreferences(context)
+            .getString(PREF_PIN_HASH, null).isNullOrBlank()
+
+    fun parentPinSummary(context: Context): String =
+        if (hasParentPin(context)) {
+            "Set — required to play NOT SAFE movies in kids mode"
+        } else {
+            "Not set — tap to set a 4-digit PIN for NOT SAFE movies"
+        }
+
+    private fun verifyParentPin(context: Context, pin: String): Boolean {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val salt = prefs.getString(PREF_PIN_SALT, null) ?: return false
+        val hash = prefs.getString(PREF_PIN_HASH, null) ?: return false
+        return pin.length == 4 && pinHash(salt, pin) == hash
+    }
+
+    private fun storeParentPin(context: Context, pin: String) {
+        val salt = java.util.UUID.randomUUID().toString()
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .edit()
+            .putString(PREF_PIN_SALT, salt)
+            .putString(PREF_PIN_HASH, pinHash(salt, pin))
+            .apply()
+    }
+
+    private fun removeParentPin(context: Context) {
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .edit()
+            .remove(PREF_PIN_SALT)
+            .remove(PREF_PIN_HASH)
+            .apply()
+    }
+
+    /** Set / change / remove parent PIN, from Kloud settings. */
+    fun showPinSettings(activity: Activity) {
+        if (!hasParentPin(activity)) {
+            promptNewPin(activity)
+            return
+        }
+        val input = pinEditText(activity, "Current PIN")
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(64, 24, 64, 8)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+            .setTitle("Parent PIN")
+            .setMessage("Enter current PIN to change or remove it.")
+            .setView(container)
+            .setPositiveButton("Change", null)
+            .setNeutralButton("Remove", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            input.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    if (verifyParentPin(activity, input.text.toString())) {
+                        dialog.dismiss()
+                        promptNewPin(activity)
+                    } else {
+                        input.error = "Wrong PIN"
+                        input.text.clear()
+                    }
+                }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener {
+                    if (verifyParentPin(activity, input.text.toString())) {
+                        removeParentPin(activity)
+                        dialog.dismiss()
+                        Toast.makeText(
+                            activity, "Parent PIN removed",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        input.error = "Wrong PIN"
+                        input.text.clear()
+                    }
+                }
+        }
+        dialog.show()
+    }
+
+    private fun promptNewPin(activity: Activity) {
+        val first = pinEditText(activity, "New 4-digit PIN")
+        val confirm = pinEditText(activity, "Confirm PIN")
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(64, 24, 64, 8)
+            addView(first)
+            addView(confirm)
+        }
+        val dialog = AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+            .setTitle("Set parent PIN")
+            .setMessage(
+                "Required to play NOT SAFE movies when kids mode is on."
+            )
+            .setView(container)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            first.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val pin = first.text.toString()
+                    when {
+                        pin.length != 4 || !pin.all { it.isDigit() } -> {
+                            first.error = "Enter 4 digits"
+                        }
+                        pin != confirm.text.toString() -> {
+                            confirm.error = "PINs do not match"
+                            confirm.text.clear()
+                        }
+                        else -> {
+                            storeParentPin(activity, pin)
+                            dialog.dismiss()
+                            Toast.makeText(
+                                activity, "Parent PIN set",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+        }
+        dialog.show()
     }
 
     private fun sceneLines(safety: Safety): String =

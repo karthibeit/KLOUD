@@ -85,6 +85,13 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.skip_next_24px),
                     ),
                     Preference.PreferenceItem.TextPreference(
+                        title = "Parent PIN",
+                        subtitle = KloudSafety.parentPinSummary(context),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = {
+                            activity?.let { KloudSafety.showPinSettings(it) }
+                        }),
+                    Preference.PreferenceItem.TextPreference(
                         title = "Scene details (last check)",
                         subtitle = KloudSafety.lastCheckSummary(context),
                         icon = painterResource(R.drawable.play_arrow_24px),
