@@ -194,6 +194,10 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var isNextEpisode: Boolean = false // this is used to reset the watch time
 
     private var preferredAutoSelectSubtitles: String? = null // null means do nothing, "" means none
+
+    // Kloud: user manually picked an audio track this playback;
+    // auto Tamil must not fight that choice.
+    private var kloudAudioManual = false
     private val allMeta: List<ResultEpisode>?
         get() = viewModel.state.generatorState?.allMeta?.filterIsInstance<ResultEpisode>()
             ?.map { episode ->
@@ -232,9 +236,40 @@ class GeneratorPlayer : FullScreenPlayer() {
         val tracks = player.getVideoTracks()
         playerBinding?.playerTracksBtt?.isVisible =
             tracks.allVideoTracks.size > 1 || tracks.allAudioTracks.size > 1
-        // Only set the preferred language if it is available.
-        // Otherwise, it may give some users audio track init failed!
-        if (tracks.allAudioTracks.any { it.language == preferredAudioTrackLanguage }) {
+        // Kloud auto Tamil audio: when enabled and the user has not
+        // manually chosen a track this playback, select the Tamil
+        // track if one exists (language code or label match).
+        val ctx = context
+        val autoTamil = ctx != null && !kloudAudioManual &&
+            AppSettings(ctx).player.kloudAutoTamilAudio.get()
+        fun isTamil(language: String?, label: String?): Boolean {
+            val lang = language?.lowercase()?.replace('_', '-') ?: ""
+            return lang == "ta" || lang == "tam" ||
+                lang.startsWith("ta-") ||
+                label?.contains("tamil", ignoreCase = true) == true
+        }
+        val tamilTrack = if (autoTamil) {
+            tracks.allAudioTracks.firstOrNull {
+                isTamil(it.language, it.label)
+            }
+        } else {
+            null
+        }
+        if (tamilTrack != null &&
+            !isTamil(tracks.currentAudioTrack?.language,
+                tracks.currentAudioTrack?.label)
+        ) {
+            player.setPreferredAudioTrack(
+                tamilTrack.language ?: "ta",
+                tamilTrack.id,
+                tamilTrack.formatIndex,
+            )
+        } else if (tracks.allAudioTracks.any {
+                it.language == preferredAudioTrackLanguage
+            }
+        ) {
+            // Only set the preferred language if it is available.
+            // Otherwise, it may give some users audio track init failed!
             player.setPreferredAudioTrack(preferredAudioTrackLanguage)
         }
         updatePlayerInfo()
@@ -532,8 +567,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         //  setEpisodes(viewModel.getAllMeta() ?: emptyList())
         setPlayerDimen(null)
         setTitle()
-        if (!sameEpisode)
+        if (!sameEpisode) {
             hasRequestedStamps = false
+            kloudAudioManual = false
+        }
 
         loadExtractorJob(link.first)
         // load player
@@ -1554,6 +1591,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 }
 
                 binding.applyBtt.setOnClickListener {
+                    kloudAudioManual = true
                     val currentTrack = currentAudioTracks.getOrNull(audioIndexStart)
                     player.setPreferredAudioTrack(
                         currentTrack?.language,
@@ -1834,10 +1872,22 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
     }
 
+    /** Kloud: user's saved subtitle language wins; otherwise
+     *  auto English when enabled. "" (user chose none) is kept. */
+    private fun kloudEffectiveSubLang(): String? {
+        preferredAutoSelectSubtitles?.let { return it }
+        val ctx = context ?: return null
+        return if (AppSettings(ctx).player.kloudAutoEnglishSubs.get()) {
+            "en"
+        } else {
+            null
+        }
+    }
+
     private fun getAutoSelectSubtitle(
         subtitles: Set<SubtitleData>, settings: Boolean, downloads: Boolean
     ): SubtitleData? {
-        val langCode = preferredAutoSelectSubtitles ?: return null
+        val langCode = kloudEffectiveSubLang() ?: return null
         if (downloads) {
             sortSubs(subtitles).firstOrNull {
                 it.origin == SubtitleOrigin.DOWNLOADED_FILE && it.matchesLanguageCode(
@@ -1853,7 +1903,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private fun autoSelectFromSettings(): Boolean {
         // auto select subtitle based on settings
-        val langCode = preferredAutoSelectSubtitles
+        val langCode = kloudEffectiveSubLang()
         val current = player.getCurrentPreferredSubtitle()
         Log.i(TAG, "autoSelectFromSettings = $current")
         context?.let { ctx ->

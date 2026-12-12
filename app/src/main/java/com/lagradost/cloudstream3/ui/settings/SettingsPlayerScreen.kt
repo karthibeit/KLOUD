@@ -84,6 +84,18 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps",
                         icon = painterResource(R.drawable.skip_next_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAutoTamilAudio,
+                        title = "Auto Tamil audio",
+                        subtitle = "If a Tamil audio track exists, select it automatically",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAutoEnglishSubs,
+                        title = "Auto English subtitles",
+                        subtitle = "Select English subtitles automatically when available",
+                        icon = painterResource(R.drawable.subtitles_gear_24px),
+                    ),
                     Preference.PreferenceItem.TextPreference(
                         title = "Parent PIN",
                         subtitle = KloudSafety.parentPinSummary(context),

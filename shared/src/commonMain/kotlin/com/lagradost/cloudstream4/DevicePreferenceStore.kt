@@ -207,6 +207,8 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val tunneledPlayback = preferences.getBoolean("player_tunneled_playback", false)
     val kloudKidsMode = preferences.getBoolean("kloud_kids_mode", false)
     val kloudSceneSkip = preferences.getBoolean("kloud_scene_skip", false)
+    val kloudAutoTamilAudio = preferences.getBoolean("kloud_auto_tamil_audio", true)
+    val kloudAutoEnglishSubs = preferences.getBoolean("kloud_auto_english_subs", true)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {
