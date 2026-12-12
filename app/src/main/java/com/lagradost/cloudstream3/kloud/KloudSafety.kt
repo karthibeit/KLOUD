@@ -39,6 +39,9 @@ object KloudSafety {
 
     const val PREF_KIDS_MODE = "kloud_kids_mode"
     const val PREF_SCENE_SKIP = "kloud_scene_skip"
+    private const val PREF_LAST_TITLE = "kloud_last_safety_title"
+    private const val PREF_LAST_VERDICT = "kloud_last_safety_verdict"
+    private const val PREF_LAST_DETAILS = "kloud_last_safety_details"
 
     data class Scene(
         val rangeText: String,
@@ -107,37 +110,109 @@ object KloudSafety {
         proceed: () -> Unit,
     ) {
         val titleYear = if (year != null) "$title ($year)" else title
+        // Scene-by-scene details never go in this dialog — kids
+        // standing at the TV would read them. The dialog only
+        // gives the verdict; details are saved for the parent
+        // under Settings -> Player -> Kloud -> Scene details.
+        saveLastCheck(activity, titleYear, safety)
         val (heading, body) = when {
             safety == null -> "⚠ Kids safety — no data" to
-                "No CringeMDB safety data found for $titleYear.\n\n" +
-                "That does not mean it is safe — most Tamil titles " +
-                "simply have no page yet."
+                "No safety data found for $titleYear.\n\n" +
+                "That does not mean it is safe."
             safety.notSafe -> "⚠ Kids safety — NOT SAFE" to
-                "$titleYear has flagged scenes:\n" +
-                safety.scenes.joinToString("\n") { scene ->
-                    buildString {
-                        append("• ").append(scene.rangeText)
-                        if (scene.category.isNotBlank()) {
-                            append(" · ").append(scene.category)
-                        }
-                        if (scene.intensity.isNotBlank()) {
-                            append(" (").append(scene.intensity).append(")")
-                        }
-                        if (scene.description.isNotBlank()) {
-                            append(" — ").append(scene.description)
-                        }
-                    }
-                }
+                "$titleYear is not recommended to watch with kids."
             else -> "✔ Kids safety — no flagged scenes" to
-                "No flagged scenes reported for $titleYear on " +
-                "CringeMDB.\n\nCommunity data — nobody reporting a " +
-                "scene is not a guarantee."
+                "No flagged scenes reported for $titleYear.\n\n" +
+                "Community data — not a guarantee."
         }
         AlertDialog.Builder(activity, R.style.AlertDialogCustom)
             .setTitle(heading)
             .setMessage(body)
             .setPositiveButton("Play") { _, _ -> proceed() }
             .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun sceneLines(safety: Safety): String =
+        safety.scenes.joinToString("\n") { scene ->
+            buildString {
+                append("• ").append(scene.rangeText)
+                if (scene.category.isNotBlank()) {
+                    append(" · ").append(scene.category)
+                }
+                if (scene.intensity.isNotBlank()) {
+                    append(" (").append(scene.intensity).append(")")
+                }
+                if (scene.description.isNotBlank()) {
+                    append(" — ").append(scene.description)
+                }
+            }
+        }
+
+    private fun saveLastCheck(
+        context: Context,
+        titleYear: String,
+        safety: Safety?,
+    ) {
+        val verdict = when {
+            safety == null -> "No data"
+            safety.notSafe -> "NOT SAFE"
+            else -> "No flagged scenes"
+        }
+        val details = when {
+            safety == null ->
+                "No CringeMDB safety data found for $titleYear.\n\n" +
+                    "That does not mean it is safe — most Tamil " +
+                    "titles simply have no page yet."
+            safety.notSafe && safety.scenes.isNotEmpty() ->
+                "$titleYear has flagged scenes:\n" + sceneLines(safety)
+            safety.notSafe ->
+                "$titleYear is marked NOT SAFE on CringeMDB, " +
+                    "but no scene timestamps are listed."
+            else ->
+                "No flagged scenes reported for $titleYear on " +
+                    "CringeMDB.\n\nCommunity data — nobody " +
+                    "reporting a scene is not a guarantee."
+        }
+        PreferenceManager.getDefaultSharedPreferences(context)
+            .edit()
+            .putString(PREF_LAST_TITLE, titleYear)
+            .putString(PREF_LAST_VERDICT, verdict)
+            .putString(PREF_LAST_DETAILS, details)
+            .apply()
+    }
+
+    /** One-line summary for the settings row. */
+    fun lastCheckSummary(context: Context): String {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val title = prefs.getString(PREF_LAST_TITLE, null)
+        val verdict = prefs.getString(PREF_LAST_VERDICT, null)
+        return if (title.isNullOrBlank()) {
+            "No movie checked yet"
+        } else {
+            "$title — $verdict"
+        }
+    }
+
+    /** Parent-only scene details, opened from Kloud settings. */
+    fun showLastDetails(activity: Activity) {
+        val prefs =
+            PreferenceManager.getDefaultSharedPreferences(activity)
+        val title = prefs.getString(PREF_LAST_TITLE, null)
+        val verdict = prefs.getString(PREF_LAST_VERDICT, null)
+        val details = prefs.getString(PREF_LAST_DETAILS, null)
+        val heading = if (title.isNullOrBlank()) {
+            "Kloud scene details"
+        } else {
+            "$title — $verdict"
+        }
+        AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+            .setTitle(heading)
+            .setMessage(
+                details ?: "Play a movie with kids mode on first; " +
+                    "its scene details will appear here."
+            )
+            .setPositiveButton("Close", null)
             .show()
     }
 

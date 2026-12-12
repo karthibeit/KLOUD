@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
 import com.lagradost.cloudstream3.ui.settings.SettingsFragment.Companion.getFolderSize
 import com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment
@@ -83,6 +84,13 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps",
                         icon = painterResource(R.drawable.skip_next_24px),
                     ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Scene details (last check)",
+                        subtitle = KloudSafety.lastCheckSummary(context),
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        onClick = {
+                            activity?.let { KloudSafety.showLastDetails(it) }
+                        }),
                 ),
             ),
             Preference.PreferenceGroup(
