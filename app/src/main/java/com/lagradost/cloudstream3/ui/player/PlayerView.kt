@@ -64,6 +64,7 @@ import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
 import com.lagradost.cloudstream3.utils.AppContextUtils
 import com.lagradost.cloudstream3.utils.AppContextUtils.requestLocalAudioFocus
 import com.lagradost.cloudstream3.utils.DataStoreHelper
+import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream3.utils.UIHelper.hideKeyboard
 import com.lagradost.cloudstream3.utils.UIHelper.hideSystemUI
 import com.lagradost.cloudstream3.utils.UIHelper.popCurrentPage
@@ -187,6 +188,8 @@ class PlayerView @JvmOverloads constructor(
     var playerBuffering: ProgressBar? = null
     var playerBufferingPercent: TextView? = null
     var playerBufferingDetails: TextView? = null
+    var playerVolumeBoostToggle: TextView? = null
+    var playerNightModeToggle: TextView? = null
     private val bufferingHandler = Handler(Looper.getMainLooper())
     private val bufferingRunnable = object : Runnable {
         override fun run() {
@@ -253,6 +256,8 @@ class PlayerView @JvmOverloads constructor(
         playerBuffering = root.findViewById(R.id.player_buffering)
         playerBufferingPercent = root.findViewById(R.id.player_buffering_percent)
         playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
+        playerVolumeBoostToggle = root.findViewById(R.id.player_volume_boost_toggle)
+        playerNightModeToggle = root.findViewById(R.id.player_night_mode_toggle)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -280,7 +285,46 @@ class PlayerView @JvmOverloads constructor(
      * Called once after [bindViews].  Sets up the preview seek-bar, subtitle style listener,
      * player callbacks and basic controls; then delegates gesture/input setup to [gestureHelper].
      */
+    private fun refreshAudioToggleChips() {
+        val settings = AppSettings(context)
+        val boost = settings.player.kloudVolumeBoost.get()
+        val night = settings.player.kloudNightMode.get()
+        playerVolumeBoostToggle?.apply {
+            text = if (boost) "Volume boost: ON" else "Volume boost: OFF"
+            setBackgroundResource(
+                if (boost) R.drawable.kloud_chip_on else R.drawable.kloud_chip_off
+            )
+        }
+        playerNightModeToggle?.apply {
+            text = if (night) "Night mode: ON" else "Night mode: OFF"
+            setBackgroundResource(
+                if (night) R.drawable.kloud_chip_on else R.drawable.kloud_chip_off
+            )
+        }
+    }
+
+    private fun setupAudioToggleChips() {
+        refreshAudioToggleChips()
+        playerVolumeBoostToggle?.setOnClickListener {
+            val settings = AppSettings(context)
+            val newValue = !settings.player.kloudVolumeBoost.get()
+            settings.player.kloudVolumeBoost.set(newValue)
+            (player as? CS3IPlayer)?.setKloudVolumeBoostLive(context, newValue)
+            refreshAudioToggleChips()
+            callbacks?.onPlayerInteraction()
+        }
+        playerNightModeToggle?.setOnClickListener {
+            val settings = AppSettings(context)
+            val newValue = !settings.player.kloudNightMode.get()
+            settings.player.kloudNightMode.set(newValue)
+            (player as? CS3IPlayer)?.setKloudNightModeLive(context, newValue)
+            refreshAudioToggleChips()
+            callbacks?.onPlayerInteraction()
+        }
+    }
+
     fun initialize() {
+        setupAudioToggleChips()
         resizeMode = DataStoreHelper.resizeMode
         resize(resizeMode, false)
 

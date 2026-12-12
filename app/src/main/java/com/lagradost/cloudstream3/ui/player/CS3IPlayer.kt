@@ -606,10 +606,26 @@ class CS3IPlayer : IPlayer {
     private var kloudLoudnessEnhancer:
         android.media.audiofx.LoudnessEnhancer? = null
 
-    private fun applyKloudVolumeBoost(context: Context) {
+    /** Live toggle from player UI: attach/detach without restart. */
+    fun setKloudVolumeBoostLive(context: Context, enabled: Boolean) {
+        if (enabled) {
+            applyKloudVolumeBoost(context, force = true)
+        } else {
+            releaseKloudVolumeBoost()
+        }
+    }
+
+    /** Live toggle from player UI: compressor is always in the
+     *  pipeline (passthrough when disabled), so this is instant. */
+    fun setKloudNightModeLive(context: Context, enabled: Boolean) {
+        compressor?.enabled = enabled ||
+            AppSettings(context).player.compressorEnabled.get()
+    }
+
+    private fun applyKloudVolumeBoost(context: Context, force: Boolean = false) {
         releaseKloudVolumeBoost()
         try {
-            if (!AppSettings(context).player.kloudVolumeBoost.get()) return
+            if (!force && !AppSettings(context).player.kloudVolumeBoost.get()) return
             val sessionId = exoPlayer?.audioSessionId ?: return
             if (sessionId == 0) return
             kloudLoudnessEnhancer =
@@ -1159,10 +1175,12 @@ class CS3IPlayer : IPlayer {
                     // compressor as the upstream compressor setting.
                     val isCompressorEnabled = settings.player.compressorEnabled.get() ||
                         settings.player.kloudNightMode.get()
-                    compressor = if (isCompressorEnabled) {
-                        DynamicRangeCompressor().apply { restoreSavedSettings() }
-                    } else {
-                        null
+                    // Kloud: always create the compressor so the
+                    // in-player Night mode toggle applies live.
+                    // Disabled = passthrough samples unchanged.
+                    compressor = DynamicRangeCompressor().apply {
+                        restoreSavedSettings()
+                        enabled = isCompressorEnabled
                     }
 
                     val audioDecoding = when (settings.player.audioSoftwareDecoding.get()) {
