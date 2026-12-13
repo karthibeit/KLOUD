@@ -1079,10 +1079,27 @@
                         android:layout_height="match_parent"
                         android:orientation="horizontal">
 
-<!-- Kloud: subtitle (CC) toggle, same button row; volume/night/dialogue live in Settings -->
+<!-- Kloud: always-overlay (buffer/speed/end time) master toggle, before CC -->
+                        <ImageView
+                            android:id="@+id/player_stats_overlay_toggle"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Buffer, speed and end time overlay"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusRight="@id/player_subtitle_toggle"
+                            android:padding="6dp"
+                            android:src="@drawable/kloud_ic_stats_overlay" />
+
+                        <!-- Kloud: subtitle (CC) toggle, same button row; volume/night/dialogue live in Settings -->
 
                         <ImageView
                             android:id="@+id/player_subtitle_toggle"
+                            android:nextFocusLeft="@id/player_stats_overlay_toggle"
                             android:layout_width="28dp"
                             android:layout_height="28dp"
                             android:layout_gravity="center_vertical"

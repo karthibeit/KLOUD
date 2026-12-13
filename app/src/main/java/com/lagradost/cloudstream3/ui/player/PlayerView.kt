@@ -195,6 +195,7 @@ class PlayerView @JvmOverloads constructor(
     var playerBufferingPercent: TextView? = null
     var playerBufferingDetails: TextView? = null
     var playerSubtitleToggle: ImageView? = null
+    var playerStatsOverlayToggle: ImageView? = null
     var playerMarkSkip: ImageView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
@@ -279,6 +280,7 @@ class PlayerView @JvmOverloads constructor(
         playerBufferingPercent = root.findViewById(R.id.player_buffering_percent)
         playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
         playerSubtitleToggle = root.findViewById(R.id.player_subtitle_toggle)
+        playerStatsOverlayToggle = root.findViewById(R.id.player_stats_overlay_toggle)
         playerMarkSkip = root.findViewById(R.id.player_mark_skip)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
@@ -343,6 +345,18 @@ class PlayerView @JvmOverloads constructor(
             (prefs?.kloudAlwaysSpeed?.get() ?: true)
         val overlayEndTime = overlayOn &&
             (prefs?.kloudAlwaysEndTime?.get() ?: true)
+        playerStatsOverlayToggle?.apply {
+            contentDescription = if (overlayOn) {
+                "Buffer, speed and end time overlay on"
+            } else {
+                "Buffer, speed and end time overlay off"
+            }
+            alpha = if (overlayOn) 1f else 0.55f
+            setBackgroundResource(
+                if (overlayOn) R.drawable.kloud_icon_chip_on
+                else R.drawable.kloud_icon_chip_off
+            )
+        }
         playerKloudStatsOverlay?.apply {
             // Dead-corner fixed position (default bottom-right):
             // tight 12dp corner margins, never lifts/moves when
@@ -468,6 +482,23 @@ class PlayerView @JvmOverloads constructor(
     // Kloud: CC toggle stays in the player row; volume boost /
     // night mode / dialogue boost live in Settings -> Player ->
     // Kloud only (same prefs, applied at playback start).
+    // Kloud: gauge icon before CC toggles the whole
+    // always-overlay (buffer + speed + end time). Same master
+    // pref as Settings -> Player -> Kloud, synced both ways,
+    // live + persisted. Individual toggles still apply when ON.
+    private fun setupStatsOverlayToggle() {
+        playerStatsOverlayToggle?.setOnClickListener {
+            try {
+                val pref = AppSettings(context).player.kloudAlwaysStats
+                pref.set(!pref.get())
+            } catch (e: Exception) {
+                // Settings unavailable: leave overlay as-is.
+            }
+            updateKloudStats()
+            callbacks?.onPlayerInteraction()
+        }
+    }
+
     private fun setupSubtitleToggle() {
         playerSubtitleToggle?.setOnClickListener {
             val cs3 = player as? CS3IPlayer
@@ -494,6 +525,7 @@ class PlayerView @JvmOverloads constructor(
     }
 
     fun initialize() {
+        setupStatsOverlayToggle()
         setupSubtitleToggle()
         setKloudMarkPending(false)
         playerMarkSkip?.setOnClickListener {
