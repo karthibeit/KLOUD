@@ -339,16 +339,24 @@ class PlayerView @JvmOverloads constructor(
         val overlaySpeed = overlayOn &&
             (prefs?.kloudAlwaysSpeed?.get() ?: true)
         playerKloudStatsOverlay?.apply {
-            // Dead-corner fixed position (default bottom-left):
+            // Dead-corner fixed position (default bottom-right):
             // tight 12dp corner margins, never lifts/moves when
             // controls show.
             val position = prefs?.kloudStatsPosition?.get()
-                ?: "bottom_left"
+                ?: "bottom_right"
             val lp = layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
                 val density = resources.displayMetrics.density
                 val corner = (12 * density).toInt()
                 when (position) {
+                    "bottom_left" -> {
+                        lp.gravity = android.view.Gravity.BOTTOM or
+                            android.view.Gravity.START
+                        lp.topMargin = 0
+                        lp.bottomMargin = corner
+                        lp.marginStart = corner
+                        lp.marginEnd = 0
+                    }
                     "bottom_right" -> {
                         lp.gravity = android.view.Gravity.BOTTOM or
                             android.view.Gravity.END
@@ -365,13 +373,13 @@ class PlayerView @JvmOverloads constructor(
                         lp.marginStart = 0
                         lp.marginEnd = corner
                     }
-                    else -> { // bottom_left (default)
+                    else -> { // bottom_right (default)
                         lp.gravity = android.view.Gravity.BOTTOM or
-                            android.view.Gravity.START
+                            android.view.Gravity.END
                         lp.topMargin = 0
                         lp.bottomMargin = corner
-                        lp.marginStart = corner
-                        lp.marginEnd = 0
+                        lp.marginStart = 0
+                        lp.marginEnd = corner
                     }
                 }
                 layoutParams = lp
