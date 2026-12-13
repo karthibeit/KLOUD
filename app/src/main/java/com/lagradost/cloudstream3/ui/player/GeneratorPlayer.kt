@@ -2271,6 +2271,7 @@ class GeneratorPlayer : FullScreenPlayer() {
                 R.id.player_kloud_skip_dot
             )
             skipDot?.visibility = android.view.View.GONE
+            skipDot?.bringToFront()
             if (markerRanges.isEmpty()) {
                 seekBar?.setSceneMarkers(emptyList(), null)
                 if (skipEnabled) {
@@ -2294,19 +2295,59 @@ class GeneratorPlayer : FullScreenPlayer() {
                 // only when it actually changes.
                 seekBar?.setSceneMarkers(markerRanges, player.getDuration())
                 val pos = player.getPosition()
-                // Kloud: small red dot from 5s before an armed
-                // auto-skip range until the skip lands (position
-                // past the range). Only ranges that will
-                // actually auto-skip warn. No text: kid-safe.
+                // Kloud: red dot warning before an armed
+                // auto-skip range. Skip fires at start-1.5s,
+                // so warn from start-6.5s: dot is visible a
+                // full ~5s before the jump, stays through the
+                // skip, disappears once position is past the
+                // range. Only ranges that will actually
+                // auto-skip warn. No text: kid-safe.
                 val warn = pos?.let { p ->
                     autoSkipRanges.any { (start, end) ->
-                        p in (start - 5000) until end
+                        p in (start - 6500) until end
                     }
                 } ?: false
-                skipDot?.visibility = if (warn) {
-                    android.view.View.VISIBLE
-                } else {
-                    android.view.View.GONE
+                if (skipDot != null) {
+                    val target = if (warn) {
+                        android.view.View.VISIBLE
+                    } else {
+                        android.view.View.GONE
+                    }
+                    if (skipDot.visibility != target) {
+                        skipDot.visibility = target
+                        if (warn) {
+                            skipDot.bringToFront()
+                            // Gentle pulse so it is unmissable
+                            // but still just a small dot.
+                            skipDot.animate().cancel()
+                            skipDot.alpha = 1f
+                            skipDot.scaleX = 1f
+                            skipDot.scaleY = 1f
+                            val pulse = android.animation.ObjectAnimator
+                                .ofPropertyValuesHolder(
+                                    skipDot,
+                                    android.animation.PropertyValuesHolder
+                                        .ofFloat("alpha", 1f, 0.35f, 1f),
+                                    android.animation.PropertyValuesHolder
+                                        .ofFloat("scaleX", 1f, 1.25f, 1f),
+                                    android.animation.PropertyValuesHolder
+                                        .ofFloat("scaleY", 1f, 1.25f, 1f)
+                                )
+                            pulse.duration = 700
+                            pulse.repeatCount =
+                                android.animation.ValueAnimator.INFINITE
+                            pulse.start()
+                            skipDot.setTag(pulse)
+                        } else {
+                            (skipDot.getTag() as?
+                                android.animation.ObjectAnimator)
+                                ?.cancel()
+                            skipDot.setTag(null)
+                            skipDot.alpha = 1f
+                            skipDot.scaleX = 1f
+                            skipDot.scaleY = 1f
+                        }
+                    }
                 }
                 val hit = pos?.let { p ->
                     autoSkipRanges.firstOrNull { (start, end) ->
