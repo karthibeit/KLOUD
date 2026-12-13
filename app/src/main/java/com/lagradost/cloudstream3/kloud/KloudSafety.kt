@@ -63,6 +63,7 @@ object KloudSafety {
         val notSafe: Boolean,
         val scenes: List<Scene>,
         val slug: String,
+        val source: String = "CringeMDB",
     )
 
     /** A movie title with release-filename junk removed. */
@@ -695,17 +696,19 @@ object KloudSafety {
         }
         val details = when {
             safety == null ->
-                "No CringeMDB safety data found for $titleYear.\n\n" +
+                "No safety data found for $titleYear " +
+                    "(CringeMDB / DoesItGetAwkward).\n\n" +
                     "That does not mean it is safe — most Tamil " +
                     "titles simply have no page yet."
             safety.notSafe && safety.scenes.isNotEmpty() ->
-                "$titleYear has flagged scenes:\n" + sceneLines(safety)
+                "$titleYear has flagged scenes (${safety.source}):\n" +
+                    sceneLines(safety)
             safety.notSafe ->
-                "$titleYear is marked NOT SAFE on CringeMDB, " +
+                "$titleYear is marked NOT SAFE on ${safety.source}, " +
                     "but no scene timestamps are listed."
             else ->
                 "No flagged scenes reported for $titleYear on " +
-                    "CringeMDB.\n\nCommunity data — nobody " +
+                    "${safety.source}.\n\nCommunity data — nobody " +
                     "reporting a scene is not a guarantee."
         }
         PreferenceManager.getDefaultSharedPreferences(context)
@@ -890,12 +893,19 @@ object KloudSafety {
             cache[key] = safety
             return LookupResult(safety, cleaned)
         }
+        // 3rd source verdict: DoesItGetAwkward page with timed
+        // flagged scenes => NOT SAFE (see fetchDigaSafety).
+        fetchDigaSafety(cleaned.title, cleaned.year)?.let { safety ->
+            cache[key] = safety
+            return LookupResult(safety, cleaned)
+        }
         val resolved = try {
             resolveTitle(cleaned)
         } catch (e: Exception) {
             null
         } ?: return LookupResult(null, cleaned)
         val safety = fetchSafety(resolved.title, resolved.year)
+            ?: fetchDigaSafety(resolved.title, resolved.year)
         if (safety != null) cache[key] = safety
         return LookupResult(safety, resolved)
     }
@@ -1143,9 +1153,9 @@ object KloudSafety {
     // ------------------------------------------------------------ scene skip
 
     /**
-     * Timed scenes to skip for a title: CringeMDB first, then
-     * Filmiway when CringeMDB has no timed scenes. Empty when
-     * neither database has timestamps — never guessed.
+     * Timed scenes to skip for a title, in source order:
+     * CringeMDB, then Filmiway, then DoesItGetAwkward. Empty
+     * when no database has timestamps — never guessed.
      */
     fun armedScenes(rawTitle: String, rawYear: Int?): List<Scene> {
         val cleaned = cleanReleaseTitle(rawTitle, rawYear)
@@ -1154,13 +1164,30 @@ object KloudSafety {
         } catch (e: Exception) {
             LookupResult(null, cleaned)
         }
-        val cringe = result.safety?.scenes
+        val timed = result.safety?.scenes
             ?.filter { it.startSec != null && it.endSec != null }
             .orEmpty()
-        if (cringe.isNotEmpty()) return cringe.sortedBy { it.startSec }
-        return try {
+        if (result.safety?.source == "CringeMDB" &&
+            timed.isNotEmpty()
+        ) {
+            return timed.sortedBy { it.startSec }
+        }
+        val filmiway = try {
             // Filmiway gets the resolved title too.
             filmiwayScenes(result.display.title, result.display.year)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        if (filmiway.isNotEmpty()) return filmiway
+        // DoesItGetAwkward: reuse the verdict lookup's scenes
+        // when it already fetched them, else fetch directly.
+        if (result.safety?.source == "DoesItGetAwkward" &&
+            timed.isNotEmpty()
+        ) {
+            return timed.sortedBy { it.startSec }
+        }
+        return try {
+            digaScenes(result.display.title, result.display.year)
         } catch (e: Exception) {
             emptyList()
         }
@@ -1294,5 +1321,105 @@ object KloudSafety {
             if (near.size == 1) return near[0].second.third
         }
         return emptyList()
+    }
+
+    // ------------------------------------------------- DoesItGetAwkward
+    //
+    // 3rd source (Karthi approved 2026-12-13): exact skip
+    // timestamps, same Filmiway editors/data, slug
+    // /movie/<slug-title>-<year>, structured __NEXT_DATA__
+    // JSON (props.pageProps.movie.resolvedSensitiveScenes
+    // with startSec/endSec/category/severity). Verified live:
+    // anora-2024 = 12 timed scenes, black-swan-2010 = 5,
+    // coolie-2025 / paddington-2014 / toy-story-1995 = 404
+    // (safe/Tamil titles simply have no page).
+    //
+    // Verdict rule, honest: timed flagged scenes > 0 =>
+    // NOT SAFE. A page with zero timed scenes is NOT called
+    // safe (no verified safe-page example exists; safetyScore
+    // alone is not trusted) — it returns no data. Inclusion
+    // rule for ranges: timed entries whose category is Sex /
+    // Nudity / Sexual Content; untimed Violence/Profanity
+    // summary entries are ignored. Strict title+year: slug is
+    // built from the cleaned/resolved title+year and the
+    // page's own Title/year must match exactly.
+
+    private fun formatSec(totalSec: Int): String {
+        val h = totalSec / 3600
+        val m = (totalSec % 3600) / 60
+        val sec = totalSec % 60
+        return if (h > 0) {
+            "%d:%02d:%02d".format(h, m, sec)
+        } else {
+            "%d:%02d".format(m, sec)
+        }
+    }
+
+    private fun digaScenes(title: String, year: Int?): List<Scene> =
+        fetchDigaSafety(title, year)?.scenes.orEmpty()
+
+    private fun fetchDigaSafety(title: String, year: Int?): Safety? {
+        if (year == null) return null
+        val slug = slugify(title) + "-" + year
+        val html = try {
+            get("https://doesitgetawkward.com/movie/$slug")
+        } catch (e: Exception) {
+            return null
+        }
+        val data = Regex(
+            """<script id="__NEXT_DATA__"[^>]*>(.*?)</script>""",
+            RegexOption.DOT_MATCHES_ALL
+        ).find(html)?.groupValues?.get(1) ?: return null
+        val movie = try {
+            JSONObject(data)
+                .optJSONObject("props")
+                ?.optJSONObject("pageProps")
+                ?.optJSONObject("movie")
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        // Strict verification: page must be this exact movie.
+        if (cleanTitle(movie.optString("Title")) != cleanTitle(title)) {
+            return null
+        }
+        if (movie.optInt("year", -1) != year) return null
+        val entries = movie.optJSONArray("resolvedSensitiveScenes")
+            ?: return null
+        val scenes = mutableListOf<Scene>()
+        for (i in 0 until entries.length()) {
+            val entry = entries.optJSONObject(i) ?: continue
+            if (!entry.has("startSec") || !entry.has("endSec") ||
+                entry.isNull("startSec") || entry.isNull("endSec")
+            ) {
+                continue // untimed summary (violence/profanity)
+            }
+            val category = entry.optString("category")
+            val type = entry.optString("type")
+            val sexual = listOf(category, type).any {
+                it.contains("sex", ignoreCase = true) ||
+                    it.contains("nudity", ignoreCase = true)
+            }
+            if (!sexual) continue
+            val start = entry.optInt("startSec", -1)
+            val end = entry.optInt("endSec", -1)
+            if (start < 0 || end <= start) continue
+            scenes.add(
+                Scene(
+                    rangeText = formatSec(start) + "–" + formatSec(end),
+                    startSec = start,
+                    endSec = end,
+                    category = type.ifBlank { category },
+                    intensity = entry.optString("severity"),
+                    description = entry.optString("description"),
+                )
+            )
+        }
+        if (scenes.isEmpty()) return null // never false-safe
+        return Safety(
+            notSafe = true,
+            scenes = scenes.sortedBy { it.startSec },
+            slug = slug,
+            source = "DoesItGetAwkward",
+        )
     }
 }
