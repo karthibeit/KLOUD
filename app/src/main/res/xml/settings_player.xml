@@ -240,5 +240,9 @@
             android:key="kloud_scene_skip"
             android:summary="Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps"
             android:title="Kloud scene skip" />
+        <Preference
+            android:key="kloud_custom_skips"
+            android:summary="Parent-marked skip ranges, export/import"
+            android:title="Custom scene skips" />
     </PreferenceCategory>
 </PreferenceScreen>

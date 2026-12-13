@@ -1092,9 +1092,26 @@
                             android:contentDescription="Subtitles"
                             android:focusable="true"
                             android:focusableInTouchMode="true"
-                            android:nextFocusRight="@id/player_skip_op"
+                            android:nextFocusRight="@id/player_mark_skip"
                             android:padding="6dp"
                             android:src="@drawable/kloud_ic_subtitles" />
+
+                        <!-- Kloud: mark custom scene-skip start/end -->
+                        <ImageView
+                            android:id="@+id/player_mark_skip"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Mark custom scene skip"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusLeft="@id/player_subtitle_toggle"
+                            android:nextFocusRight="@id/player_skip_op"
+                            android:padding="6dp"
+                            android:src="@drawable/kloud_ic_mark_skip" />
 
                                                 <FrameLayout
                             android:layout_width="0dp"
@@ -1121,7 +1138,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/player_skip_op"
                             style="@style/VideoButtonTV"
-                            android:nextFocusLeft="@id/player_subtitle_toggle"
+                            android:nextFocusLeft="@id/player_mark_skip"
                             android:nextFocusRight="@id/player_skip_episode"
                             android:nextFocusUp="@id/player_pause_play"
                             android:nextFocusDown="@id/player_skip_episode"

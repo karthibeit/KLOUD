@@ -16,6 +16,10 @@ import androidx.compose.ui.res.stringResource
 import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.lagradost.cloudstream3.kloud.KloudCustomSkips
 import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.kloud.KloudSubtitleStyle
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
@@ -68,6 +72,59 @@ object SettingsPlayerScreen : SearchableSettings {
         }
 
         val autoSkipEnabled by settings.player.autoSkipEnabled.collectAsState()
+
+        // Kloud custom scene skips export/import (SAF). On TV the
+        // system file picker may be missing; launch failures are
+        // caught and reported, share export remains available.
+        val exportCustomSkips = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/json")
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use {
+                        it.write(
+                            KloudCustomSkips.exportJson(context)
+                                .toByteArray(Charsets.UTF_8)
+                        )
+                    }
+                    Toast.makeText(
+                        context, "Custom scene skips exported",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        context, "Export failed: ${e.message}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        val importCustomSkips = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                val added = try {
+                    val text = context.contentResolver
+                        .openInputStream(uri)?.use {
+                            it.readBytes().toString(Charsets.UTF_8)
+                        } ?: ""
+                    KloudCustomSkips.importJson(context, text)
+                } catch (e: Exception) {
+                    -1
+                }
+                Toast.makeText(
+                    context,
+                    when {
+                        added < 0 ->
+                            "Import failed: not a Kloud custom skips file"
+                        added == 0 ->
+                            "Import done: no new ranges (already present)"
+                        else -> "Imported $added new skip range(s)"
+                    },
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
 
         return persistentListOf(
             Preference.PreferenceGroup(
@@ -147,6 +204,49 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.play_arrow_24px),
                         onClick = {
                             activity?.let { KloudSafety.showPinSettings(it) }
+                        }),
+                    Preference.PreferenceItem.TextPreference(
+                        title = "Custom scene skips",
+                        subtitle = KloudCustomSkips.summary(context),
+                        icon = painterResource(R.drawable.skip_next_24px),
+                        onClick = {
+                            activity?.let { act ->
+                                KloudSafety.requireParentPin(act) {
+                                    KloudCustomSkips.showManager(
+                                        act,
+                                        onExportFile = {
+                                            try {
+                                                exportCustomSkips.launch(
+                                                    "kloud-custom-skips.json"
+                                                )
+                                            } catch (e: Exception) {
+                                                Toast.makeText(
+                                                    act,
+                                                    "No file picker on this device — use Share export",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        },
+                                        onImportFile = {
+                                            try {
+                                                importCustomSkips.launch(
+                                                    arrayOf(
+                                                        "application/json",
+                                                        "text/plain",
+                                                        "*/*",
+                                                    )
+                                                )
+                                            } catch (e: Exception) {
+                                                Toast.makeText(
+                                                    act,
+                                                    "No file picker on this device",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
+                                        },
+                                    )
+                                }
+                            }
                         }),
                     Preference.PreferenceItem.TextPreference(
                         title = "Scene details (last check)",

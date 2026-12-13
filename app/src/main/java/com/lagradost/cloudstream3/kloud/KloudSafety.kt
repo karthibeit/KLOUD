@@ -533,6 +533,45 @@ object KloudSafety {
             .apply()
     }
 
+    /**
+     * Run [proceed] after parent PIN entry when a PIN is set;
+     * immediately when none is. Gates custom-skip marking and
+     * management so kids cannot add/remove skip ranges.
+     */
+    fun requireParentPin(activity: Activity, proceed: () -> Unit) {
+        if (!hasParentPin(activity)) {
+            proceed()
+            return
+        }
+        val input = pinEditText(activity, "Parent PIN")
+        val container = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(64, 24, 64, 8)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(activity, R.style.AlertDialogCustom)
+            .setTitle("Parent PIN")
+            .setMessage("Enter parent PIN to manage custom scene skips.")
+            .setView(container)
+            .setPositiveButton("Continue", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+        dialog.setOnShowListener {
+            input.requestFocus()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    if (verifyParentPin(activity, input.text.toString())) {
+                        dialog.dismiss()
+                        proceed()
+                    } else {
+                        input.error = "Wrong PIN"
+                        input.text.clear()
+                    }
+                }
+        }
+        dialog.show()
+    }
+
     /** Set / change / remove parent PIN, from Kloud settings. */
     fun showPinSettings(activity: Activity) {
         if (!hasParentPin(activity)) {
@@ -1125,6 +1164,58 @@ object KloudSafety {
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    /** Database scenes plus parent-marked custom ranges, merged. */
+    data class ArmedRanges(
+        val database: List<KloudCustomSkips.Range>,
+        val custom: List<KloudCustomSkips.Range>,
+    ) {
+        /** All ranges merged (overlaps deduped) for seek-bar markers. */
+        val merged: List<KloudCustomSkips.Range>
+            get() = KloudCustomSkips.mergeRanges(database + custom)
+    }
+
+    /**
+     * Armed skip ranges for a movie: CringeMDB/Filmiway timed
+     * scenes merged with custom ranges (checked under both the
+     * cleaned and title-finder-resolved names). Custom ranges
+     * fill the gap for movies with no database data.
+     */
+    fun armedRanges(
+        context: Context,
+        rawTitle: String,
+        rawYear: Int?,
+    ): ArmedRanges {
+        val cleaned = cleanReleaseTitle(rawTitle, rawYear)
+        val database = armedScenes(rawTitle, rawYear).mapNotNull { scene ->
+            val start = scene.startSec ?: return@mapNotNull null
+            val end = scene.endSec ?: return@mapNotNull null
+            KloudCustomSkips.Range(start, end)
+        }
+        var custom = KloudCustomSkips.rangesFor(
+            context, cleaned.title, cleaned.year
+        )
+        if (custom.isEmpty()) {
+            // Title finder may resolve a different display title
+            // than the one ranges were marked under; try it too.
+            val resolved = try {
+                resolveTitle(cleaned)
+            } catch (e: Exception) {
+                null
+            }
+            if (resolved != null &&
+                cleanTitle(resolved.title) != cleanTitle(cleaned.title)
+            ) {
+                custom = KloudCustomSkips.rangesFor(
+                    context, resolved.title, resolved.year
+                )
+            }
+        }
+        return ArmedRanges(
+            KloudCustomSkips.mergeRanges(database),
+            KloudCustomSkips.mergeRanges(custom),
+        )
     }
 
     private fun slugify(title: String): String =

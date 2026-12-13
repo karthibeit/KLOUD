@@ -52,6 +52,7 @@ import com.lagradost.cloudstream3.CloudStreamApp
 import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.isEpisodeBased
+import com.lagradost.cloudstream3.kloud.KloudCustomSkips
 import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.getAniListId
@@ -2223,74 +2224,159 @@ class GeneratorPlayer : FullScreenPlayer() {
 
     private var kloudSkipJob: Job? = null
     private var kloudSkipKey: String? = null
+    private var kloudSkipInstance: Int = -1
+    private var kloudMarkPendingStartSec: Int? = null
+    private var kloudMarkTitleKey: String? = null
 
     /**
-     * Arm CringeMDB/Filmiway timed scenes for the current movie:
-     * red segments on the seek bar (color only, no details), and
-     * — when Kloud scene skip is on — seek past each scene as
-     * playback reaches it. Markers show when kids mode OR scene
-     * skip is on, so a parent sees flagged ranges even without
-     * auto-skip. Re-arms per player instance; movies only.
+     * Arm flagged-scene ranges for the current movie: red
+     * segments on the seek bar (color only, no details).
+     * Database (CringeMDB/Filmiway) ranges show markers when
+     * kids mode OR scene skip is on and auto-skip only when
+     * scene skip is on. Parent-marked custom ranges always
+     * show and auto-skip — marking them was the opt-in, and
+     * they fill the gap for movies with no database data.
+     * Re-arms per player instance; movies only.
      */
     private fun startKloudSceneSkip(instance: Int) {
         val ctx = context ?: return
         val skipEnabled = KloudSafety.isSceneSkip(ctx)
-        if (!skipEnabled && !KloudSafety.isKidsMode(ctx)) return
+        val kidsMode = KloudSafety.isKidsMode(ctx)
         val response = viewModel.state.generatorState?.response ?: return
         if (response.isEpisodeBased()) return
-        val key = "$instance|${response.name}|${response.year}|$skipEnabled"
+        kloudSkipInstance = instance
+        val key = "$instance|${response.name}|${response.year}|$skipEnabled|$kidsMode"
         if (key == kloudSkipKey && kloudSkipJob?.isActive == true) return
         kloudSkipKey = key
         kloudSkipJob?.cancel()
         kloudSkipJob = viewLifecycleOwner.lifecycleScope.launch {
-            val scenes = kotlinx.coroutines.withContext(
+            val armed = kotlinx.coroutines.withContext(
                 kotlinx.coroutines.Dispatchers.IO
             ) {
-                KloudSafety.armedScenes(response.name, response.year)
+                KloudSafety.armedRanges(ctx, response.name, response.year)
             }
-            val ranges = scenes.mapNotNull { scene ->
-                val start = scene.startSec ?: return@mapNotNull null
-                val end = scene.endSec ?: return@mapNotNull null
-                (start * 1000L) to (end * 1000L)
-            }
+            val showDatabase = skipEnabled || kidsMode
+            val markerRanges = KloudCustomSkips.mergeRanges(
+                (if (showDatabase) armed.database else emptyList()) +
+                    armed.custom
+            ).map { (it.startSec * 1000L) to (it.endSec * 1000L) }
+            val autoSkipRanges = KloudCustomSkips.mergeRanges(
+                (if (skipEnabled) armed.database else emptyList()) +
+                    armed.custom
+            ).map { (it.startSec * 1000L) to (it.endSec * 1000L) }
             val seekBar = view?.findViewById<LivePreviewTimeBar>(
                 R.id.exo_progress
             )
-            if (ranges.isEmpty()) {
+            if (markerRanges.isEmpty()) {
                 seekBar?.setSceneMarkers(emptyList(), null)
                 if (skipEnabled) {
                     showToast(
                         "Kloud scene skip: no scene timestamps found for " +
                             KloudSafety.cleanReleaseTitle(
                                 response.name, response.year
-                            ).display
+                            ).display +
+                            " — mark custom skips with the bookmark icon"
                     )
                 }
                 return@launch
             }
-            if (skipEnabled) {
+            if (skipEnabled || armed.custom.isNotEmpty()) {
                 showToast(
-                    "Kloud scene skip: ${ranges.size} scene(s) armed"
+                    "Kloud scene skip: ${markerRanges.size} scene(s) armed"
                 )
             }
             while (isActive) {
                 // Duration may arrive after arming; markers redraw
                 // only when it actually changes.
-                seekBar?.setSceneMarkers(ranges, player.getDuration())
-                if (skipEnabled) {
-                    val pos = player.getPosition()
-                    val hit = pos?.let { p ->
-                        ranges.firstOrNull { (start, end) ->
-                            p in (start - 1500) until end
-                        }
+                seekBar?.setSceneMarkers(markerRanges, player.getDuration())
+                val pos = player.getPosition()
+                val hit = pos?.let { p ->
+                    autoSkipRanges.firstOrNull { (start, end) ->
+                        p in (start - 1500) until end
                     }
-                    if (hit != null) {
-                        player.seekTo(hit.second + 500)
-                        showToast("Kloud: scene skipped")
-                    }
+                }
+                if (hit != null) {
+                    player.seekTo(hit.second + 500)
+                    showToast("Kloud: scene skipped")
                 }
                 delay(500)
             }
+        }
+    }
+
+    /** Re-arm after custom ranges change mid-playback. */
+    private fun refreshKloudSceneSkip() {
+        kloudSkipKey = null
+        if (kloudSkipInstance >= 0) {
+            startKloudSceneSkip(kloudSkipInstance)
+        }
+    }
+
+    /**
+     * Mark icon tapped: first tap marks skip start at the
+     * current position, second tap marks the end and saves
+     * the range for this movie (cleaned title+year). PIN-gated
+     * when a parent PIN is set. Long-press cancels a pending
+     * start.
+     */
+    override fun onKloudMarkSkip() {
+        val activity = activity ?: return
+        val response = viewModel.state.generatorState?.response
+        if (response == null || response.isEpisodeBased()) {
+            showToast("Kloud: custom skips are for movies")
+            return
+        }
+        KloudSafety.requireParentPin(activity) {
+            val posSec = ((player.getPosition() ?: 0L) / 1000).toInt()
+            val cleaned = KloudSafety.cleanReleaseTitle(
+                response.name, response.year
+            )
+            val titleKey = "${cleaned.title}|${cleaned.year}"
+            val pending = kloudMarkPendingStartSec
+            if (pending == null || kloudMarkTitleKey != titleKey) {
+                kloudMarkPendingStartSec = posSec
+                kloudMarkTitleKey = titleKey
+                playerHostView?.setKloudMarkPending(true)
+                showToast(
+                    "Kloud: skip start marked " +
+                        KloudCustomSkips.formatTime(posSec) +
+                        " — tap again at scene end"
+                )
+            } else if (posSec <= pending) {
+                showToast(
+                    "Kloud: end must be after start (" +
+                        KloudCustomSkips.formatTime(pending) +
+                        ") — seek forward or long-press to cancel"
+                )
+            } else {
+                KloudCustomSkips.addRange(
+                    activity, response.name, response.year,
+                    pending, posSec
+                )
+                kloudMarkPendingStartSec = null
+                kloudMarkTitleKey = null
+                playerHostView?.setKloudMarkPending(false)
+                showToast(
+                    "Kloud: custom skip saved " +
+                        KloudCustomSkips.formatTime(pending) + " – " +
+                        KloudCustomSkips.formatTime(posSec) +
+                        " for " + cleaned.display
+                )
+                refreshKloudSceneSkip()
+            }
+        }
+    }
+
+    override fun onKloudMarkSkipCancel() {
+        if (kloudMarkPendingStartSec != null) {
+            kloudMarkPendingStartSec = null
+            kloudMarkTitleKey = null
+            playerHostView?.setKloudMarkPending(false)
+            showToast("Kloud: skip start cancelled")
+        } else {
+            showToast(
+                "Kloud: tap bookmark at scene start, again at scene end"
+            )
         }
     }
 

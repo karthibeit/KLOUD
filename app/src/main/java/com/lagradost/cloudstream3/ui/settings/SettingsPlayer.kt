@@ -3,10 +3,14 @@ package com.lagradost.cloudstream3.ui.settings
 import android.os.Bundle
 import android.text.format.Formatter.formatShortFileSize
 import android.view.View
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.actions.VideoClickActionHolder
+import com.lagradost.cloudstream3.kloud.KloudCustomSkips
+import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.ui.BasePreferenceFragmentCompat
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
@@ -30,6 +34,59 @@ import com.lagradost.cloudstream3.utils.SingleSelectionHelper.showMultiDialog
 import com.lagradost.cloudstream3.utils.UIHelper.hideKeyboard
 
 class SettingsPlayer : BasePreferenceFragmentCompat() {
+
+    // Kloud custom scene skips export/import (SAF); TV file
+    // picker may be absent, launch failures are reported.
+    private val exportCustomSkips = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        if (uri != null) {
+            try {
+                ctx.contentResolver.openOutputStream(uri)?.use {
+                    it.write(
+                        KloudCustomSkips.exportJson(ctx)
+                            .toByteArray(Charsets.UTF_8)
+                    )
+                }
+                Toast.makeText(
+                    ctx, "Custom scene skips exported", Toast.LENGTH_SHORT
+                ).show()
+            } catch (e: Exception) {
+                Toast.makeText(
+                    ctx, "Export failed: ${e.message}", Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private val importCustomSkips = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val ctx = context ?: return@registerForActivityResult
+        if (uri != null) {
+            val added = try {
+                val text = ctx.contentResolver.openInputStream(uri)?.use {
+                    it.readBytes().toString(Charsets.UTF_8)
+                } ?: ""
+                KloudCustomSkips.importJson(ctx, text)
+            } catch (e: Exception) {
+                -1
+            }
+            Toast.makeText(
+                ctx,
+                when {
+                    added < 0 ->
+                        "Import failed: not a Kloud custom skips file"
+                    added == 0 ->
+                        "Import done: no new ranges (already present)"
+                    else -> "Imported $added new skip range(s)"
+                },
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         setUpToolbar(R.string.category_player)
@@ -151,6 +208,52 @@ class SettingsPlayer : BasePreferenceFragmentCompat() {
         }
 
         getPref(R.string.hide_player_control_names_key)?.hideOn(TV)
+
+        // Kloud custom scene skips manager (PIN-gated when set).
+        preferenceManager.findPreference<androidx.preference.Preference>(
+            "kloud_custom_skips"
+        )?.let { pref ->
+            pref.summary = context?.let { KloudCustomSkips.summary(it) }
+            pref.setOnPreferenceClickListener {
+                val act = activity ?: return@setOnPreferenceClickListener true
+                KloudSafety.requireParentPin(act) {
+                    KloudCustomSkips.showManager(
+                        act,
+                        onExportFile = {
+                            try {
+                                exportCustomSkips.launch(
+                                    "kloud-custom-skips.json"
+                                )
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    act,
+                                    "No file picker on this device — use Share export",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                        onImportFile = {
+                            try {
+                                importCustomSkips.launch(
+                                    arrayOf(
+                                        "application/json",
+                                        "text/plain",
+                                        "*/*",
+                                    )
+                                )
+                            } catch (e: Exception) {
+                                Toast.makeText(
+                                    act,
+                                    "No file picker on this device",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                        },
+                    )
+                }
+                true
+            }
+        }
 
         getPref(R.string.quality_pref_key)?.setOnPreferenceClickListener {
             val prefValues = Qualities.entries.map { it.value }.reversed().toMutableList()

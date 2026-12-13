@@ -139,6 +139,10 @@ class PlayerView @JvmOverloads constructor(
         fun onSingleTap() {}
         /** Called whenever the user interacts with the player controls (tap, button click, etc.). */
         fun onPlayerInteraction() {}
+        /** Kloud: mark custom scene-skip start/end tapped. */
+        fun onKloudMarkSkip() {}
+        /** Kloud: long-press mark icon cancels a pending start. */
+        fun onKloudMarkSkipCancel() {}
         /** Called when the hold-for-speedup gesture starts (show=true) or ends (show=false). */
         fun onHoldSpeedUp(show: Boolean) {}
         /** Called during brightness swipe with the current extra-brightness alpha (0–1). */
@@ -191,6 +195,7 @@ class PlayerView @JvmOverloads constructor(
     var playerBufferingPercent: TextView? = null
     var playerBufferingDetails: TextView? = null
     var playerSubtitleToggle: ImageView? = null
+    var playerMarkSkip: ImageView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
     private val kloudStatsHandler = Handler(Looper.getMainLooper())
@@ -270,6 +275,7 @@ class PlayerView @JvmOverloads constructor(
         playerBufferingPercent = root.findViewById(R.id.player_buffering_percent)
         playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
         playerSubtitleToggle = root.findViewById(R.id.player_subtitle_toggle)
+        playerMarkSkip = root.findViewById(R.id.player_mark_skip)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
@@ -360,8 +366,33 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
+    /** Kloud: pending custom-skip start marked -> icon lit. */
+    fun setKloudMarkPending(pending: Boolean) {
+        playerMarkSkip?.apply {
+            alpha = if (pending) 1f else 0.55f
+            setBackgroundResource(
+                if (pending) R.drawable.kloud_icon_chip_on
+                else R.drawable.kloud_icon_chip_off
+            )
+            contentDescription = if (pending) {
+                "Mark custom scene skip end"
+            } else {
+                "Mark custom scene skip start"
+            }
+        }
+    }
+
     fun initialize() {
         setupSubtitleToggle()
+        setKloudMarkPending(false)
+        playerMarkSkip?.setOnClickListener {
+            callbacks?.onKloudMarkSkip()
+            callbacks?.onPlayerInteraction()
+        }
+        playerMarkSkip?.setOnLongClickListener {
+            callbacks?.onKloudMarkSkipCancel()
+            true
+        }
         kloudStatsHandler.removeCallbacks(kloudStatsRunnable)
         kloudStatsHandler.post(kloudStatsRunnable)
         resizeMode = DataStoreHelper.resizeMode

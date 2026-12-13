@@ -922,14 +922,31 @@
                             android:contentDescription="Subtitles"
                             android:focusable="true"
                             android:focusableInTouchMode="true"
-                            android:nextFocusRight="@id/player_lock"
+                            android:nextFocusRight="@id/player_mark_skip"
                             android:padding="8dp"
                             android:src="@drawable/kloud_ic_subtitles" />
+
+                        <!-- Kloud: mark custom scene-skip start/end -->
+                        <ImageView
+                            android:id="@+id/player_mark_skip"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Mark custom scene skip"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusLeft="@id/player_subtitle_toggle"
+                            android:nextFocusRight="@id/player_lock"
+                            android:padding="8dp"
+                            android:src="@drawable/kloud_ic_mark_skip" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/player_lock"
                             style="@style/VideoButton"
-                            android:nextFocusLeft="@id/player_subtitle_toggle"
+                            android:nextFocusLeft="@id/player_mark_skip"
                             android:nextFocusRight="@id/player_resize_btt"
                             android:text="@string/video_lock"
                             app:icon="@drawable/video_locked"
