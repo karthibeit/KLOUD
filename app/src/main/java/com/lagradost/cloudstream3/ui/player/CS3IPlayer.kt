@@ -1513,10 +1513,18 @@ class CS3IPlayer : IPlayer {
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
 
         // Kloud: count real network bytes for live download speed.
-        onlineSource?.setTransferListener(kloudSpeedMeter)
+        // (DataSource.Factory has no setTransferListener; wrap the
+        // factory and add the listener to each created source.)
+        val meteredOnlineSource = onlineSource?.let { upstream ->
+            DataSource.Factory {
+                upstream.createDataSource().apply {
+                    addTransferListener(kloudSpeedMeter)
+                }
+            }
+        }
 
         // Create an online connection with cache for all online sources
-        val dataSourceFactory = if (onlineSource == null) {
+        val dataSourceFactory = if (meteredOnlineSource == null) {
             null
         } else {
             if (simpleCache == null)
@@ -1524,7 +1532,7 @@ class CS3IPlayer : IPlayer {
 
             val cacheFactory = CacheDataSource.Factory().apply {
                 simpleCache?.let { setCache(it) }
-                setUpstreamDataSourceFactory(onlineSource)
+                setUpstreamDataSourceFactory(meteredOnlineSource)
             }
             cacheFactory
         }
