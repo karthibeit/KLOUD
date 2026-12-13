@@ -910,8 +910,8 @@
                         <!-- Kloud: icon-only volume boost / night mode, same button row -->
                         <ImageView
                             android:id="@+id/player_volume_boost_toggle"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
                             android:layout_gravity="center_vertical"
                             android:layout_marginEnd="6dp"
                             android:background="@drawable/kloud_icon_chip_off"
@@ -920,13 +920,13 @@
                             android:focusable="true"
                             android:focusableInTouchMode="true"
                             android:nextFocusRight="@id/player_night_mode_toggle"
-                            android:padding="11dp"
+                            android:padding="8dp"
                             android:src="@drawable/kloud_ic_volume_boost" />
 
                         <ImageView
                             android:id="@+id/player_night_mode_toggle"
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
+                            android:layout_width="36dp"
+                            android:layout_height="36dp"
                             android:layout_gravity="center_vertical"
                             android:layout_marginEnd="6dp"
                             android:background="@drawable/kloud_icon_chip_off"
@@ -936,7 +936,7 @@
                             android:focusableInTouchMode="true"
                             android:nextFocusLeft="@id/player_volume_boost_toggle"
                             android:nextFocusRight="@id/player_lock"
-                            android:padding="11dp"
+                            android:padding="8dp"
                             android:src="@drawable/kloud_ic_night_mode" />
 
                         <com.google.android.material.button.MaterialButton
@@ -1051,12 +1051,12 @@
                         android:background="@drawable/kloud_chip_off"
                         android:focusable="false"
                         android:gravity="end"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:paddingTop="5dp"
-                        android:paddingBottom="5dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
                         android:textColor="@color/white"
-                        android:textSize="15sp"
+                        android:textSize="11sp"
                         android:textStyle="bold"
                         android:visibility="gone"
                         tools:text="Actual: 1920×1080 • 1080p • HEVC"
