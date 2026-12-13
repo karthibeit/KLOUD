@@ -1065,69 +1065,6 @@
 
 
 
-                <!-- Kloud: volume boost / night mode toggles below seek bar -->
-                <LinearLayout
-                    android:id="@+id/player_audio_toggles"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp">
-
-                    <ImageView
-                        android:id="@+id/player_volume_boost_toggle"
-                        android:layout_width="60dp"
-                        android:layout_height="60dp"
-                        android:layout_marginEnd="10dp"
-                        android:background="@drawable/kloud_icon_chip_off"
-                        android:clickable="true"
-                        android:contentDescription="Volume boost"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:nextFocusRight="@id/player_night_mode_toggle"
-                        android:padding="14dp"
-                        android:src="@drawable/kloud_ic_volume_boost" />
-
-                    <ImageView
-                        android:id="@+id/player_night_mode_toggle"
-                        android:layout_width="60dp"
-                        android:layout_height="60dp"
-                        android:background="@drawable/kloud_icon_chip_off"
-                        android:clickable="true"
-                        android:contentDescription="Night mode"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:nextFocusLeft="@id/player_volume_boost_toggle"
-                        android:padding="14dp"
-                        android:src="@drawable/kloud_ic_night_mode" />
-                    <View
-                        android:layout_width="0dp"
-                        android:layout_height="1dp"
-                        android:layout_weight="1" />
-
-                    <!-- Kloud: ACTUAL playing resolution, right bottom below seek bar -->
-                    <TextView
-                        android:id="@+id/player_actual_resolution"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/kloud_chip_off"
-                        android:focusable="false"
-                        android:gravity="end"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:paddingTop="5dp"
-                        android:paddingBottom="5dp"
-                        android:textColor="@color/white"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:visibility="gone"
-                        tools:text="Actual: 1920×1080 • 1080p • HEVC"
-                        tools:visibility="visible" />
-
-                </LinearLayout>
-
                 <HorizontalScrollView
                     android:id="@+id/player_controls_scroll"
                     android:layout_width="wrap_content"
@@ -1140,7 +1077,39 @@
                         android:layout_height="match_parent"
                         android:orientation="horizontal">
 
-                        <FrameLayout
+<!-- Kloud: icon-only volume boost / night mode, same button row -->
+                        <ImageView
+                            android:id="@+id/player_volume_boost_toggle"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Volume boost"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusRight="@id/player_night_mode_toggle"
+                            android:padding="13dp"
+                            android:src="@drawable/kloud_ic_volume_boost" />
+
+                        <ImageView
+                            android:id="@+id/player_night_mode_toggle"
+                            android:layout_width="56dp"
+                            android:layout_height="56dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Night mode"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusLeft="@id/player_volume_boost_toggle"
+                            android:nextFocusRight="@id/player_skip_op"
+                            android:padding="13dp"
+                            android:src="@drawable/kloud_ic_night_mode" />
+
+                                                <FrameLayout
                             android:layout_width="0dp"
                             android:layout_height="0dp"
                             android:visibility="gone">
@@ -1165,7 +1134,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/player_skip_op"
                             style="@style/VideoButtonTV"
-                            android:nextFocusLeft="@id/player_pause_play"
+                            android:nextFocusLeft="@id/player_night_mode_toggle"
                             android:nextFocusRight="@id/player_skip_episode"
                             android:nextFocusUp="@id/player_pause_play"
                             android:nextFocusDown="@id/player_skip_episode"
@@ -1249,7 +1218,28 @@
                             android:nextFocusDown="@id/player_skip_op"
                             android:text="@string/compressor"
                             app:icon="@drawable/ic_compressor_24" />
-                    </LinearLayout>
+                    
+                        <!-- Kloud: ACTUAL playing resolution, right bottom below seek bar -->
+                    <TextView
+                        android:id="@+id/player_actual_resolution"
+                        android:layout_width="wrap_content"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginStart="10dp"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/kloud_chip_off"
+                        android:focusable="false"
+                        android:gravity="end"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:paddingTop="5dp"
+                        android:paddingBottom="5dp"
+                        android:textColor="@color/white"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="Actual: 1920×1080 • 1080p • HEVC"
+                        tools:visibility="visible" />
+                        </LinearLayout>
                 </HorizontalScrollView>
             </LinearLayout>
         </androidx.constraintlayout.widget.ConstraintLayout>

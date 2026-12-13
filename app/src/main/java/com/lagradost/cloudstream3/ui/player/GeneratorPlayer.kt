@@ -2163,17 +2163,25 @@ class GeneratorPlayer : FullScreenPlayer() {
                 w >= 800 || h >= 460 -> "480p"
                 else -> "${h}p"
             }
-            val parts = mutableListOf(
-                "Actual: ${width}×${height}",
-                tier(width, height)
-            )
+            // One row only below seek bar: short badge on phone,
+            // full details on TV where width allows.
+            val parts = if (isLayout(TV)) {
+                mutableListOf(
+                    "Actual: ${width}×${height}",
+                    tier(width, height)
+                )
+            } else {
+                mutableListOf("${width}×${height}")
+            }
             videoCodecName(videoTrack.sampleMimeType)
                 ?.takeIf { it.isNotBlank() }?.let { parts += it }
-            videoTrack.frameRate?.takeIf { it > 0 }?.let {
-                parts += "${it.toInt()}fps"
-            }
-            videoTrack.bitrate?.takeIf { it > 0 }?.let {
-                parts += "%.1f Mbps".format(it / 1_000_000.0)
+            if (isLayout(TV)) {
+                videoTrack.frameRate?.takeIf { it > 0 }?.let {
+                    parts += "${it.toInt()}fps"
+                }
+                videoTrack.bitrate?.takeIf { it > 0 }?.let {
+                    parts += "%.1f Mbps".format(it / 1_000_000.0)
+                }
             }
             text = parts.joinToString(" • ")
             isVisible = true
