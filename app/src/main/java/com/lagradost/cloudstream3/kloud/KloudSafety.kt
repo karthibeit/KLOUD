@@ -64,6 +64,300 @@ object KloudSafety {
         val slug: String,
     )
 
+    /** A movie title with release-filename junk removed. */
+    data class CleanedTitle(val title: String, val year: Int?) {
+        val display: String
+            get() = if (year != null) "$title ($year)" else title
+    }
+
+    // ------------------------------------------------------------ title cleaning
+    //
+    // App-level, extension-independent: some sources (MyList
+    // HubCloud links, file-host catalogs) name a movie by its
+    // release filename — "Anora (2024) 1080p 10bit UHD BluRay
+    // HDR HEVC [Hindi DDP 5.1 + English DDP 5.1] x265
+    // (REBORN-Ionicboy).mkv" — and CringeMDB's strict
+    // title+year match then finds nothing. Cleaning runs here,
+    // once, for every caller (kids dialog, PIN gate, scene
+    // skip, last-check storage), so no plugin has to.
+
+    /** Junk that never appears in a real title: always cut. */
+    private val strongJunk = setOf(
+        "2160p", "1440p", "1080p", "720p", "576p", "480p", "360p",
+        "4k", "8k", "uhd", "fhd", "qhd", "hdr", "hdr10", "hdr10+",
+        "dv", "hevc", "avc", "av1", "vp9", "remux", "bluray",
+        "blu-ray", "bdrip", "brrip", "web-dl", "webdl", "webrip",
+        "hdrip", "dvdrip", "hdtv", "telesync", "dvdscr", "screener",
+        "aac", "ac3", "eac3", "ddp", "atmos", "truehd", "dts",
+        "dts-hd", "dtshd", "flac", "opus", "mp3", "esubs",
+        "readnfo", "nfo",
+    )
+
+    /**
+     * Junk only in filename context: these words also occur in
+     * clean titles ("The English Patient", "Charlotte's Web",
+     * "Cam"), so they cut only when the raw name already looks
+     * like a release filename (extension, brackets, dot-separated
+     * tokens, or a strong-junk tag — a year in parentheses alone
+     * is not enough, clean metadata has that too) and the next
+     * token is also junk/a year/the end, so a language word
+     * inside a real title survives.
+     */
+    private val languageJunk = setOf(
+        "hindi", "english", "tamil", "telugu", "malayalam",
+        "kannada", "bengali", "punjabi", "marathi", "gujarati",
+        "urdu", "french", "german", "spanish", "italian",
+        "japanese", "korean", "chinese", "russian", "arabic",
+        "portuguese",
+    )
+
+    private val weakJunk = languageJunk + setOf(
+        // audio descriptors
+        "multi", "dual", "audio", "dubbed",
+        "subbed", "subs", "hc", "dolby", "vision",
+        // source / quality shorthand
+        "hd", "sd", "web", "cam", "ts", "scr", "hybrid",
+        // edition / release descriptors
+        "extended", "unrated", "remastered", "directors",
+        "director's", "cut", "edition", "complete", "pack",
+        "collection", "final", "theatrical", "anniversary",
+        "special", "ultimate", "definitive", "proper", "repack",
+        "internal", "limited", "proof", "sample",
+    )
+
+    private val junkPatterns = listOf(
+        Regex("""^\d{3,4}p$"""),
+        Regex("""^\d+bit$"""),
+        Regex("""^[xh]26[45]$"""),
+        Regex("""^dd[p+]?\d(\.\d)?$"""),
+        Regex("""^dts.*"""),
+        Regex("""^\d+(\.\d+)?(gb|mb)$"""),
+        Regex("""^s\d{1,2}e\d{1,3}$"""),
+    )
+
+    private val yearPattern = Regex("""^(19|20)\d\d$""")
+
+    private fun normalizeToken(token: String): String =
+        token.lowercase().trim(
+            '[', ']', '(', ')', '{', '}', '<', '>', '.', ',',
+            ';', ':', '!', '?', '"', '\'', '-', '–', '—', '_', '+'
+        )
+
+    private fun isJunkToken(
+        normalized: String,
+        filenameLike: Boolean,
+    ): Boolean =
+        normalized in strongJunk ||
+            junkPatterns.any { it.matches(normalized) } ||
+            (filenameLike && normalized in weakJunk)
+
+    /**
+     * Clean a raw movie name (metadata title or release
+     * filename) into a plain title + year for safety lookup
+     * and display. [knownYear] (LoadResponse.year) wins over a
+     * year extracted from the name. Clean titles pass through
+     * unchanged, including numeric titles ("1917", "2001: A
+     * Space Odyssey") and colon subtitles ("Dune: Part Two").
+     */
+    fun cleanReleaseTitle(
+        raw: String,
+        knownYear: Int? = null,
+    ): CleanedTitle {
+        val original = raw.trim()
+        if (original.isEmpty()) return CleanedTitle(original, knownYear)
+
+        val noExtension = original.replace(
+            Regex(
+                """(?i)\.(mkv|mp4|avi|mov|webm|m4v|ts|wmv|flv|mpg|mpeg)$"""
+            ), ""
+        ).trim()
+        val filenameLike =
+            noExtension != original ||
+                original.contains('[') ||
+                Regex("""[A-Za-z0-9]\.[A-Za-z0-9].*[A-Za-z0-9]\.[A-Za-z0-9]""")
+                    .containsMatchIn(noExtension) ||
+                noExtension.split(Regex("""\s+""")).any {
+                    isJunkToken(normalizeToken(it), filenameLike = false)
+                }
+
+        var extractedYear: Int? = null
+
+        // Drop bracketed junk ("[Hindi DDP 5.1]") and parenthesised
+        // years/editions/groups; keep meaningful parentheticals.
+        // A leading bracket is kept ("[REC] (2007)").
+        var text = Regex("""\[([^\]]*)\]|\(([^)]*)\)""")
+            .replace(noExtension) { match ->
+                val bracket = match.groupValues[1]
+                val paren = match.groupValues[2]
+                val inner = (if (bracket.isNotEmpty()) bracket else paren)
+                    .trim()
+                when {
+                    yearPattern.matches(inner) -> {
+                        if (extractedYear == null) {
+                            extractedYear = inner.toIntOrNull()
+                        }
+                        " "
+                    }
+                    bracket.isNotEmpty() -> {
+                        val leading = noExtension
+                            .trimStart().startsWith(match.value)
+                        if (leading && inner.length <= 30 &&
+                            !inner.split(Regex("""\s+""")).any {
+                                isJunkToken(
+                                    normalizeToken(it), filenameLike
+                                )
+                            }
+                        ) {
+                            " $inner "
+                        } else {
+                            " "
+                        }
+                    }
+                    else -> {
+                        val innerTokens = inner.split(Regex("""\s+"""))
+                        val trailing = noExtension
+                            .substring(match.range.last + 1)
+                            .isBlank()
+                        val junky = innerTokens.any {
+                            isJunkToken(normalizeToken(it), filenameLike)
+                        } || ((filenameLike || extractedYear != null) &&
+                            trailing &&
+                            innerTokens.size == 1 &&
+                            !yearPattern.matches(inner) &&
+                            !inner.matches(Regex("""(?i)[ivxl]+""")))
+                        if (junky) " " else " $inner "
+                    }
+                }
+            }
+
+        // Site tags ("www.example.com") are never part of a title.
+        text = text.replace(
+            Regex(
+                """(?i)\b(www\.)?[a-z0-9-]+\.(com|net|org|io|site|xyz|info|me)\b"""
+            ), " "
+        )
+        // Dot/underscore-separated filename tokens -> spaces.
+        // A dot followed by a space ("Mr. Robot") is punctuation.
+        text = text.replace(
+            Regex("""(?<=[A-Za-z0-9])\.(?=[A-Za-z0-9])"""), " "
+        ).replace('_', ' ')
+
+        val tokens = text.split(Regex("""\s+"""))
+            .map { it.trim() }.filter { it.isNotEmpty() }
+            .toMutableList()
+        if (tokens.isEmpty()) {
+            return CleanedTitle(original, knownYear ?: extractedYear)
+        }
+
+        // Skip leading strong-junk tags ("1080p Movie 2024"), but
+        // never a lone title that happens to be a junk word
+        // ("Cam") and never a weak-junk title word.
+        var start = 0
+        while (start < tokens.size - 1 &&
+            isJunkToken(
+                normalizeToken(tokens[start]), filenameLike = false
+            )
+        ) {
+            start++
+        }
+
+        var cut = tokens.size
+        var i = start
+        while (i < tokens.size) {
+            val normalized = normalizeToken(tokens[i])
+            val next = tokens.getOrNull(i + 1)
+                ?.let { normalizeToken(it) }
+            when {
+                yearPattern.matches(normalized) -> {
+                    val tokenYear = normalized.toIntOrNull()
+                    when {
+                        // A year right after a year-like token:
+                        // the first is title ("1917 2019",
+                        // "Blade Runner 2049 2017"), the second
+                        // is the release year, handled next pass.
+                        next != null && yearPattern.matches(next) -> i++
+                        i == start -> i++ // numeric title ("1917")
+                        // Year-like word inside a clean title
+                        // ("Blade Runner 2049", year 2017 known;
+                        // "Class of 1984"): not a boundary.
+                        !filenameLike && knownYear != null &&
+                            tokenYear != knownYear -> i++
+                        else -> {
+                            if (extractedYear == null) {
+                                extractedYear = tokenYear
+                            }
+                            cut = i
+                            i = tokens.size
+                        }
+                    }
+                }
+                i > start &&
+                    isJunkToken(normalized, filenameLike = false) -> {
+                    cut = i
+                    i = tokens.size
+                }
+                // Weak junk cuts only with a junk/year neighbour
+                // or at the end ("Coolie Tamil 720p"), so title
+                // words survive ("The English Patient" in a
+                // filename: English is followed by Patient).
+                i > start && filenameLike && normalized in weakJunk &&
+                    (next == null || yearPattern.matches(next) ||
+                        isJunkToken(next, filenameLike)) -> {
+                    cut = i
+                    i = tokens.size
+                }
+                else -> {
+                    // Hyphen-joined junk suffix ("Movie-1080p").
+                    val hyphen = tokens[i].lastIndexOf('-')
+                    if (i > start && hyphen > 0 &&
+                        isJunkToken(
+                            normalizeToken(
+                                tokens[i].substring(hyphen + 1)
+                            ), filenameLike
+                        )
+                    ) {
+                        tokens[i] = tokens[i].substring(0, hyphen)
+                        cut = i + 1
+                        i = tokens.size
+                    } else {
+                        i++
+                    }
+                }
+            }
+        }
+
+        var title = tokens.subList(start, cut).joinToString(" ")
+            .replace(Regex("""\s+"""), " ")
+            .trim(' ', '-', '–', '—', ',', ';')
+            .trim()
+        // Trailing language tag after a year ("Coolie (2025)
+        // Tamil" with no other filename markers).
+        if (filenameLike || extractedYear != null) {
+            val parts = title.split(" ").toMutableList()
+            while (parts.size > 1 &&
+                normalizeToken(parts.last()) in languageJunk
+            ) {
+                parts.removeAt(parts.lastIndex)
+            }
+            title = parts.joinToString(" ")
+        }
+        // Trailing release group ("Movie - GROUP") in filenames.
+        if ((filenameLike || extractedYear != null) &&
+            title.contains(" - ")
+        ) {
+            val head = title.substringBeforeLast(" - ").trim()
+            val tail = title.substringAfterLast(" - ").trim()
+            if (head.isNotEmpty() && tail.isNotEmpty() &&
+                !tail.contains(' ') &&
+                !tail.matches(Regex("""(?i)[ivxl0-9]+"""))
+            ) {
+                title = head
+            }
+        }
+        if (title.isEmpty()) title = original
+        return CleanedTitle(title, knownYear ?: extractedYear)
+    }
+
     fun isKidsMode(context: Context): Boolean =
         PreferenceManager.getDefaultSharedPreferences(context)
             .getBoolean(PREF_KIDS_MODE, false)
@@ -88,8 +382,11 @@ object KloudSafety {
             proceed()
             return
         }
-        val title = response.name
-        val year = response.year
+        // App-level cleaning: response.name may be a release
+        // filename (MyList/file-host sources), not a title.
+        val cleaned = cleanReleaseTitle(response.name, response.year)
+        val title = cleaned.title
+        val year = cleaned.year
         Toast.makeText(
             activity, "Kloud: checking kids safety…", Toast.LENGTH_SHORT
         ).show()
@@ -523,7 +820,10 @@ object KloudSafety {
     }
 
     /** Safety info for a title/year, or null when no page matches. */
-    fun lookup(title: String, year: Int?): Safety? {
+    fun lookup(rawTitle: String, rawYear: Int?): Safety? {
+        val cleaned = cleanReleaseTitle(rawTitle, rawYear)
+        val title = cleaned.title
+        val year = cleaned.year
         val key = "$title|$year"
         cache[key]?.let { return it }
         val slug = matchSlug(title, year) ?: return null
@@ -569,7 +869,10 @@ object KloudSafety {
      * Filmiway when CringeMDB has no timed scenes. Empty when
      * neither database has timestamps — never guessed.
      */
-    fun armedScenes(title: String, year: Int?): List<Scene> {
+    fun armedScenes(rawTitle: String, rawYear: Int?): List<Scene> {
+        val cleaned = cleanReleaseTitle(rawTitle, rawYear)
+        val title = cleaned.title
+        val year = cleaned.year
         val cringe = try {
             lookup(title, year)?.scenes
                 ?.filter { it.startSec != null && it.endSec != null }

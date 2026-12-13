@@ -2247,7 +2247,9 @@ class GeneratorPlayer : FullScreenPlayer() {
             if (scenes.isEmpty()) {
                 showToast(
                     "Kloud scene skip: no scene timestamps found for " +
-                        response.name
+                        KloudSafety.cleanReleaseTitle(
+                            response.name, response.year
+                        ).display
                 )
                 return@launch
             }
