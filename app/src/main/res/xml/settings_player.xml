@@ -265,6 +265,11 @@
             android:key="kloud_always_end_time"
             android:summary="Clock time playback finishes, next to download speed"
             android:title="Always show end time" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_always_progress"
+            android:summary="Thin progress line at the very bottom when controls are hidden"
+            android:title="Always show progress bar" />
         <ListPreference
             android:defaultValue="bottom_right"
             android:entries="@array/kloud_stats_position_entries"

@@ -184,6 +184,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Clock time playback finishes, next to download speed",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAlwaysProgress,
+                        title = "Always show progress bar",
+                        subtitle = "Thin progress line at the very bottom when controls are hidden",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.kloudStatsPosition,
                         title = "Buffer & speed position",

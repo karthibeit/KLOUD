@@ -2267,6 +2267,10 @@ class GeneratorPlayer : FullScreenPlayer() {
             val seekBar = view?.findViewById<LivePreviewTimeBar>(
                 R.id.exo_progress
             )
+            val thinProgress =
+                view?.findViewById<KloudThinProgressBar>(
+                    R.id.player_kloud_thin_progress
+                )
             val skipDot = view?.findViewById<android.view.View>(
                 R.id.player_kloud_skip_dot
             )
@@ -2274,6 +2278,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             skipDot?.bringToFront()
             if (markerRanges.isEmpty()) {
                 seekBar?.setSceneMarkers(emptyList(), null)
+                thinProgress?.setSceneMarkers(emptyList(), null)
                 if (skipEnabled) {
                     showToast(
                         "Kloud scene skip: no scene timestamps found for " +
@@ -2294,6 +2299,9 @@ class GeneratorPlayer : FullScreenPlayer() {
                 // Duration may arrive after arming; markers redraw
                 // only when it actually changes.
                 seekBar?.setSceneMarkers(markerRanges, player.getDuration())
+                thinProgress?.setSceneMarkers(
+                    markerRanges, player.getDuration()
+                )
                 val pos = player.getPosition()
                 // Kloud: red dot warning before an armed
                 // auto-skip range. Skip fires at start-1.5s,

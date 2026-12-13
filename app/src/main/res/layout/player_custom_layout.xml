@@ -1422,4 +1422,14 @@
         android:elevation="24dp"
         android:focusable="false"
         android:visibility="gone" />
+    <!-- Kloud: thin always-visible progress line, absolute bottom -->
+    <com.lagradost.cloudstream3.ui.player.KloudThinProgressBar
+        android:id="@+id/player_kloud_thin_progress"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_gravity="bottom"
+        android:clickable="false"
+        android:elevation="24dp"
+        android:focusable="false"
+        android:visibility="gone" />
 </FrameLayout>

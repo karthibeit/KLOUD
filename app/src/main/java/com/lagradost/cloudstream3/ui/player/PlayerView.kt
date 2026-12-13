@@ -203,6 +203,7 @@ class PlayerView @JvmOverloads constructor(
     var playerBufferHealthOverlay: TextView? = null
     var playerDownloadSpeedOverlay: TextView? = null
     var playerEndTimeOverlay: TextView? = null
+    var playerThinProgress: KloudThinProgressBar? = null
     private val kloudStatsHandler = Handler(Looper.getMainLooper())
     private val kloudStatsRunnable = object : Runnable {
         override fun run() {
@@ -291,6 +292,8 @@ class PlayerView @JvmOverloads constructor(
             root.findViewById(R.id.player_download_speed_overlay)
         playerEndTimeOverlay =
             root.findViewById(R.id.player_end_time_overlay)
+        playerThinProgress =
+            root.findViewById(R.id.player_kloud_thin_progress)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -477,6 +480,22 @@ class PlayerView @JvmOverloads constructor(
             playerEndTimeOverlay?.isVisible = false
         }
         playerKloudStatsOverlay?.isVisible = overlayAnyVisible
+        // Kloud: thin progress line at absolute bottom, visible
+        // when controls hidden (real seek bar shows then, so no
+        // double bars). Red scene segments drawn by the view.
+        val progressOn = prefs?.kloudAlwaysProgress?.get() ?: true
+        val uiShowing = callbacks?.isUIShowing() == true
+        if (progressOn && !uiShowing && pos != null &&
+            duration != null && duration > 1 &&
+            exoProgress?.isAtLiveEdge() != true
+        ) {
+            playerThinProgress?.apply {
+                setProgress(pos.toFloat() / duration)
+                isVisible = true
+            }
+        } else {
+            playerThinProgress?.isVisible = false
+        }
     }
 
     // Kloud: CC toggle stays in the player row; volume boost /
