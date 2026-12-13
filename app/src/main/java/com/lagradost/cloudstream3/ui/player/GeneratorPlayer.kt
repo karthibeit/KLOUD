@@ -2267,6 +2267,10 @@ class GeneratorPlayer : FullScreenPlayer() {
             val seekBar = view?.findViewById<LivePreviewTimeBar>(
                 R.id.exo_progress
             )
+            val skipDot = view?.findViewById<android.view.View>(
+                R.id.player_kloud_skip_dot
+            )
+            skipDot?.visibility = android.view.View.GONE
             if (markerRanges.isEmpty()) {
                 seekBar?.setSceneMarkers(emptyList(), null)
                 if (skipEnabled) {
@@ -2290,6 +2294,20 @@ class GeneratorPlayer : FullScreenPlayer() {
                 // only when it actually changes.
                 seekBar?.setSceneMarkers(markerRanges, player.getDuration())
                 val pos = player.getPosition()
+                // Kloud: small red dot from 5s before an armed
+                // auto-skip range until the skip lands (position
+                // past the range). Only ranges that will
+                // actually auto-skip warn. No text: kid-safe.
+                val warn = pos?.let { p ->
+                    autoSkipRanges.any { (start, end) ->
+                        p in (start - 5000) until end
+                    }
+                } ?: false
+                skipDot?.visibility = if (warn) {
+                    android.view.View.VISIBLE
+                } else {
+                    android.view.View.GONE
+                }
                 val hit = pos?.let { p ->
                     autoSkipRanges.firstOrNull { (start, end) ->
                         p in (start - 1500) until end
