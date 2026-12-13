@@ -214,6 +214,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudNightMode = preferences.getBoolean("kloud_night_mode", false)
     val kloudDialogueBoost = preferences.getBoolean("kloud_dialogue_boost", false)
     val kloudSkipIntro = preferences.getBoolean("kloud_skip_intro", true)
+    val kloudFilterSubWords = preferences.getBoolean("kloud_filter_sub_words", true)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

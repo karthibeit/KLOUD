@@ -112,6 +112,7 @@ import com.lagradost.cloudstream3.utils.PLAYREADY_DRM_UUID
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.WIDEVINE_DRM_UUID
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
+import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.SoftwareDecoding
 import kotlinx.coroutines.delay
@@ -1401,6 +1402,11 @@ class CS3IPlayer : IPlayer {
                         }
 
                     val style = CustomDecoder.style
+                    // Kloud subtitle word filter pref, re-read at
+                    // most every 2s so the Settings toggle takes
+                    // effect live on the next cue.
+                    var kloudFilterWords = true
+                    var kloudFilterCheckedAt = 0L
                     // Custom TextOutput to apply cue styling and rules to all subtitles
                     val customTextOutput = TextOutput { cue ->
                         // Do not remove filterNotNull as Java typesystem is fucked
@@ -1444,7 +1450,21 @@ class CS3IPlayer : IPlayer {
                                 buffer.append(text.trim())
                             }
 
-                            val combinedCueText = buffer.toString()
+                            val nowMs = System.currentTimeMillis()
+                            if (nowMs - kloudFilterCheckedAt > 2000) {
+                                kloudFilterCheckedAt = nowMs
+                                kloudFilterWords = try {
+                                    AppSettings(context).player
+                                        .kloudFilterSubWords.get()
+                                } catch (e: Exception) {
+                                    true
+                                }
+                            }
+                            val combinedCueText = if (kloudFilterWords) {
+                                KloudSubtitleFilter.filter(buffer.toString())
+                            } else {
+                                buffer.toString()
+                            }
 
                             // Use the style of the first entry as the base
                             entries

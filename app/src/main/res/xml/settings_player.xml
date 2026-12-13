@@ -240,6 +240,11 @@
             android:key="kloud_scene_skip"
             android:summary="Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps"
             android:title="Kloud scene skip" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_filter_sub_words"
+            android:summary="Replace vulgar words in subtitles with ****"
+            android:title="Filter subtitle words" />
         <Preference
             android:key="kloud_custom_skips"
             android:summary="Parent-marked skip ranges, export/import"

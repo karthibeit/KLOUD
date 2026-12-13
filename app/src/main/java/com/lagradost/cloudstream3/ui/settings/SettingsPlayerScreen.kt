@@ -155,6 +155,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudFilterSubWords,
+                        title = "Filter subtitle words",
+                        subtitle = "Replace vulgar words in subtitles with ****",
+                        icon = painterResource(R.drawable.subtitles_gear_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudSkipIntro,
                         title = "Skip intro / credits",
                         subtitle = "Skip button for series intros and credits",
