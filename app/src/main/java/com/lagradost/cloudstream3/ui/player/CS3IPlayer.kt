@@ -761,6 +761,24 @@ class CS3IPlayer : IPlayer {
         private var lastTimeMs = 0L
         private var emaMbps: Double? = null
 
+        override fun onTransferInitializing(
+            source: DataSource,
+            dataSpec: DataSpec,
+            isNetwork: Boolean
+        ) = Unit
+
+        override fun onTransferStart(
+            source: DataSource,
+            dataSpec: DataSpec,
+            isNetwork: Boolean
+        ) = Unit
+
+        override fun onTransferEnd(
+            source: DataSource,
+            dataSpec: DataSpec,
+            isNetwork: Boolean
+        ) = Unit
+
         override fun onBytesTransferred(
             source: DataSource,
             dataSpec: DataSpec,
