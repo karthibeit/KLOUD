@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.json.JSONObject
 import org.jsoup.Jsoup
 
 /**
@@ -391,16 +392,21 @@ object KloudSafety {
             activity, "Kloud: checking kids safety…", Toast.LENGTH_SHORT
         ).show()
         Thread {
-            val safety = try {
-                lookup(title, year)
+            val result = try {
+                lookupWithTitle(title, year)
             } catch (e: Exception) {
-                null
+                LookupResult(null, cleaned)
             }
             activity.runOnUiThread {
                 if (activity.isFinishing || activity.isDestroyed) {
                     return@runOnUiThread
                 }
-                showDialog(activity, title, year, safety, proceed)
+                // Dialog shows the resolved clean title, never
+                // the raw release filename.
+                showDialog(
+                    activity, result.display.title,
+                    result.display.year, result.safety, proceed
+                )
             }
         }.start()
     }
@@ -819,13 +825,43 @@ object KloudSafety {
         return parts.fold(0) { acc, p -> acc * 60 + (p ?: 0) }
     }
 
+    /** Safety result plus the title to display for it. */
+    data class LookupResult(
+        val safety: Safety?,
+        val display: CleanedTitle,
+    )
+
     /** Safety info for a title/year, or null when no page matches. */
-    fun lookup(rawTitle: String, rawYear: Int?): Safety? {
+    fun lookup(rawTitle: String, rawYear: Int?): Safety? =
+        lookupWithTitle(rawTitle, rawYear).safety
+
+    /**
+     * Strict CringeMDB match on the cleaned title first. On no
+     * match, the keyless title finder (below) tries to identify
+     * the real title/year — misspellings, odd filename leftovers
+     * — and the strict match re-runs with the resolved title.
+     * Display title is the resolved one when resolution succeeds,
+     * even if CringeMDB still has no page.
+     */
+    fun lookupWithTitle(rawTitle: String, rawYear: Int?): LookupResult {
         val cleaned = cleanReleaseTitle(rawTitle, rawYear)
-        val title = cleaned.title
-        val year = cleaned.year
-        val key = "$title|$year"
-        cache[key]?.let { return it }
+        val key = "${cleaned.title}|${cleaned.year}"
+        cache[key]?.let { return LookupResult(it, cleaned) }
+        fetchSafety(cleaned.title, cleaned.year)?.let { safety ->
+            cache[key] = safety
+            return LookupResult(safety, cleaned)
+        }
+        val resolved = try {
+            resolveTitle(cleaned)
+        } catch (e: Exception) {
+            null
+        } ?: return LookupResult(null, cleaned)
+        val safety = fetchSafety(resolved.title, resolved.year)
+        if (safety != null) cache[key] = safety
+        return LookupResult(safety, resolved)
+    }
+
+    private fun fetchSafety(title: String, year: Int?): Safety? {
         val slug = matchSlug(title, year) ?: return null
         val doc = Jsoup.parse(get("https://cringemdb.com/movie/$slug"))
         val verdictText = doc.selectFirst("p.help-us")?.text().orEmpty()
@@ -857,9 +893,212 @@ object KloudSafety {
                     ?.text()?.trim().orEmpty(),
             )
         }
-        val safety = Safety(notSafe || scenes.isNotEmpty(), scenes, slug)
-        cache[key] = safety
-        return safety
+        return Safety(notSafe || scenes.isNotEmpty(), scenes, slug)
+    }
+
+    // ------------------------------------------------------------ title finder
+    //
+    // "AI title finder" fallback, keyless by design: no API key
+    // in the APK, no paid service, no account. When the cleaned
+    // title gets no CringeMDB match (misspelling, odd filename
+    // leftovers), two keyless metadata endpoints already used in
+    // this ecosystem — IMDb's suggestion API and Cinemeta
+    // catalog search — propose candidate title+year pairs, scored
+    // locally by edit distance / token overlap with year
+    // proximity. Only a high-confidence, unambiguous resolution
+    // is accepted; anything else stays honest "no data", so one
+    // movie's scenes are never attached to another. This finds
+    // TITLES only — it never judges safety itself, and it is not
+    // scene detection.
+    //
+    // A true LLM would need Karthi's own API key entered in
+    // Settings (never embedded) plus per-call cost/latency; the
+    // fuzzy finder covers the observed failure modes without it.
+
+    private val resolutionCache =
+        mutableMapOf<String, CleanedTitle?>()
+
+    private val finderClient by lazy {
+        OkHttpClient.Builder()
+            .dns(dns)
+            .connectTimeout(3, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS)
+            .callTimeout(4, TimeUnit.SECONDS)
+            .build()
+    }
+
+    private fun getFinder(url: String): String {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", userAgent).build()
+        return finderClient.newCall(req).execute().use { resp ->
+            resp.body?.string()
+                ?: throw IllegalStateException("Empty body for $url")
+        }
+    }
+
+    private data class Candidate(
+        val title: String,
+        val year: Int?,
+        val score: Double,
+    )
+
+    private fun levenshtein(a: String, b: String): Int {
+        if (a == b) return 0
+        var prev = IntArray(b.length + 1) { it }
+        for (i in 1..a.length) {
+            val cur = IntArray(b.length + 1)
+            cur[0] = i
+            for (j in 1..b.length) {
+                cur[j] = minOf(
+                    prev[j] + 1,
+                    cur[j - 1] + 1,
+                    prev[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1
+                )
+            }
+            prev = cur
+        }
+        return prev[b.length]
+    }
+
+    /** 1.0 exact (cleaned), else max(token Jaccard, edit ratio). */
+    private fun titleScore(query: String, candidate: String): Double {
+        val q = cleanTitle(query)
+        val c = cleanTitle(candidate)
+        if (q == c) return 1.0
+        if (q.isEmpty() || c.isEmpty()) return 0.0
+        val qTokens = q.split(" ").toSet()
+        val cTokens = c.split(" ").toSet()
+        val jaccard = qTokens.intersect(cTokens).size.toDouble() /
+            qTokens.union(cTokens).size
+        val editRatio = 1.0 -
+            levenshtein(q, c).toDouble() / maxOf(q.length, c.length)
+        return maxOf(jaccard, editRatio)
+    }
+
+    private fun imdbCandidates(query: String): List<Pair<String, Int?>> {
+        val url = "https://v3.sg.media-imdb.com/suggestion/x/" +
+            URLEncoder.encode(query.lowercase(), "UTF-8")
+                .replace("+", "%20") + ".json"
+        val items = JSONObject(getFinder(url)).optJSONArray("d")
+            ?: return emptyList()
+        val out = mutableListOf<Pair<String, Int?>>()
+        for (i in 0 until items.length()) {
+            val item = items.optJSONObject(i) ?: continue
+            if (!item.optString("id").startsWith("tt")) continue
+            if (item.optString("qid") != "movie") continue
+            val title = item.optString("l").trim()
+            if (title.isEmpty()) continue
+            val year = if (item.has("y")) item.optInt("y") else null
+            out.add(title to year?.takeIf { it in 1900..2100 })
+        }
+        return out
+    }
+
+    private fun cinemetaCandidates(
+        query: String
+    ): List<Pair<String, Int?>> {
+        val url = "https://v3-cinemeta.strem.io/catalog/movie/top/" +
+            "search=" +
+            URLEncoder.encode(query, "UTF-8").replace("+", "%20") +
+            ".json"
+        val metas = JSONObject(getFinder(url)).optJSONArray("metas")
+            ?: return emptyList()
+        val out = mutableListOf<Pair<String, Int?>>()
+        for (i in 0 until metas.length()) {
+            val meta = metas.optJSONObject(i) ?: continue
+            val title = meta.optString("name").trim()
+            if (title.isEmpty()) continue
+            val year = Regex("""(19|20)\d\d""")
+                .find(meta.optString("releaseInfo"))
+                ?.value?.toIntOrNull()
+            out.add(title to year)
+        }
+        return out
+    }
+
+    /**
+     * Resolve a cleaned title to the real title+year, or null
+     * when nothing is confident enough. Both endpoints are
+     * fetched in parallel with a hard ~4.5s bound so pressing
+     * play is never delayed badly; results (including negative)
+     * are cached for the session.
+     */
+    fun resolveTitle(cleaned: CleanedTitle): CleanedTitle? {
+        val key = "${cleaned.title}|${cleaned.year}"
+        if (resolutionCache.containsKey(key)) {
+            return resolutionCache[key]
+        }
+        val found = java.util.Collections.synchronizedList(
+            mutableListOf<Pair<String, Int?>>()
+        )
+        val latch = java.util.concurrent.CountDownLatch(2)
+        listOf(
+            { imdbCandidates(cleaned.title) },
+            { cinemetaCandidates(cleaned.title) },
+        ).forEach { fetch ->
+            Thread {
+                try {
+                    found.addAll(fetch())
+                } catch (e: Exception) {
+                    // One endpoint down: the other may still answer.
+                } finally {
+                    latch.countDown()
+                }
+            }.start()
+        }
+        latch.await(4500, TimeUnit.MILLISECONDS)
+
+        val candidates = found
+            .distinctBy { cleanTitle(it.first) to it.second }
+            .map { (title, year) ->
+                Candidate(title, year, titleScore(cleaned.title, title))
+            }
+            .filter { cand ->
+                // Year must be compatible when both are known;
+                // a fuzzy title needs a candidate year at all.
+                (cleaned.year == null || cand.year == null ||
+                    kotlin.math.abs(cand.year - cleaned.year) <= 1) &&
+                    (cand.score >= 1.0 || cand.year != null)
+            }
+            .sortedByDescending { it.score }
+
+        val resolved = when {
+            candidates.isEmpty() -> null
+            candidates[0].score >= 1.0 -> {
+                // Exact title: accept unless the year is unknown
+                // and several same-title movies exist (remakes) —
+                // guessing would attach the wrong scenes.
+                val years = candidates
+                    .filter { it.score >= 1.0 }
+                    .mapNotNull { it.year }.distinct()
+                if (cleaned.year == null && years.size > 1) {
+                    null
+                } else {
+                    val best = candidates.firstOrNull {
+                        it.score >= 1.0 && it.year != null
+                    } ?: candidates[0]
+                    CleanedTitle(best.title, best.year ?: cleaned.year)
+                }
+            }
+            else -> {
+                val best = candidates[0]
+                val threshold =
+                    if (cleaned.year != null) 0.82 else 0.90
+                val runnerUp = candidates.drop(1).firstOrNull {
+                    cleanTitle(it.title) != cleanTitle(best.title)
+                }
+                if (best.score >= threshold &&
+                    (runnerUp == null ||
+                        best.score - runnerUp.score >= 0.04)
+                ) {
+                    CleanedTitle(best.title, best.year)
+                } else {
+                    null
+                }
+            }
+        }
+        resolutionCache[key] = resolved
+        return resolved
     }
 
     // ------------------------------------------------------------ scene skip
@@ -871,18 +1110,18 @@ object KloudSafety {
      */
     fun armedScenes(rawTitle: String, rawYear: Int?): List<Scene> {
         val cleaned = cleanReleaseTitle(rawTitle, rawYear)
-        val title = cleaned.title
-        val year = cleaned.year
-        val cringe = try {
-            lookup(title, year)?.scenes
-                ?.filter { it.startSec != null && it.endSec != null }
-                .orEmpty()
+        val result = try {
+            lookupWithTitle(cleaned.title, cleaned.year)
         } catch (e: Exception) {
-            emptyList()
+            LookupResult(null, cleaned)
         }
+        val cringe = result.safety?.scenes
+            ?.filter { it.startSec != null && it.endSec != null }
+            .orEmpty()
         if (cringe.isNotEmpty()) return cringe.sortedBy { it.startSec }
         return try {
-            filmiwayScenes(title, year)
+            // Filmiway gets the resolved title too.
+            filmiwayScenes(result.display.title, result.display.year)
         } catch (e: Exception) {
             emptyList()
         }
