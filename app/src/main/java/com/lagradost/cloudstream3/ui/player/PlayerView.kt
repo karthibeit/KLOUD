@@ -193,6 +193,7 @@ class PlayerView @JvmOverloads constructor(
     var playerVolumeBoostToggle: ImageView? = null
     var playerNightModeToggle: ImageView? = null
     var playerDialogueBoostToggle: ImageView? = null
+    var playerSubtitleToggle: ImageView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
     private val kloudStatsHandler = Handler(Looper.getMainLooper())
@@ -271,6 +272,7 @@ class PlayerView @JvmOverloads constructor(
         playerVolumeBoostToggle = root.findViewById(R.id.player_volume_boost_toggle)
         playerNightModeToggle = root.findViewById(R.id.player_night_mode_toggle)
         playerDialogueBoostToggle = root.findViewById(R.id.player_dialogue_boost_toggle)
+        playerSubtitleToggle = root.findViewById(R.id.player_subtitle_toggle)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
@@ -333,6 +335,14 @@ class PlayerView @JvmOverloads constructor(
     // + live measured download speed. Badges live in the bottom
     // button row, so they auto-hide with the controls.
     private fun updateKloudStats() {
+        val subsOn = (player as? CS3IPlayer)?.areKloudSubtitlesVisible() ?: false
+        playerSubtitleToggle?.apply {
+            contentDescription = if (subsOn) "Subtitles on" else "Subtitles off"
+            alpha = if (subsOn) 1f else 0.55f
+            setBackgroundResource(
+                if (subsOn) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
+            )
+        }
         val pos = player.getPosition()
         val buffered = player.getBufferedPosition()
         if (pos != null && buffered != null) {
@@ -394,6 +404,12 @@ class PlayerView @JvmOverloads constructor(
             settings.player.kloudDialogueBoost.set(newValue)
             (player as? CS3IPlayer)?.setKloudDialogueBoostLive(context, newValue)
             refreshAudioToggleChips()
+            callbacks?.onPlayerInteraction()
+        }
+        playerSubtitleToggle?.setOnClickListener {
+            val cs3 = player as? CS3IPlayer
+            cs3?.setKloudSubtitlesVisible(!(cs3.areKloudSubtitlesVisible()))
+            updateKloudStats()
             callbacks?.onPlayerInteraction()
         }
     }

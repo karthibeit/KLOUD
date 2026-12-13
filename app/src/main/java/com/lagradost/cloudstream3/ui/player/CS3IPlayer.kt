@@ -511,6 +511,50 @@ class CS3IPlayer : IPlayer {
         )
     }
 
+    // Kloud subtitle ON/OFF: session toggle (not persisted, so
+    // saved subtitle language preference is never overwritten).
+    // Hiding disables the text track type WITHOUT clearing the
+    // override, so turning back ON restores the same track.
+    private var kloudSubtitlesHidden = false
+
+    fun setKloudSubtitlesVisible(visible: Boolean) {
+        kloudSubtitlesHidden = !visible
+        val trackSelector = exoPlayer?.trackSelector as? DefaultTrackSelector ?: return
+        if (visible) {
+            trackSelector.setParameters(
+                trackSelector.buildUponParameters()
+                    .setTrackTypeDisabled(TRACK_TYPE_TEXT, false)
+            )
+            // Re-apply the selected track override if we have one.
+            currentSubtitles?.let { sub ->
+                exoPlayer?.currentTracks?.groups
+                    ?.filter { it.type == TRACK_TYPE_TEXT }
+                    ?.getTrack(sub.getId())
+                    ?.let { (trackGroup, trackIndex) ->
+                        trackSelector.setParameters(
+                            trackSelector.buildUponParameters()
+                                .setTrackTypeDisabled(TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(
+                                    TrackSelectionOverride(trackGroup, trackIndex)
+                                )
+                        )
+                    }
+            }
+        } else {
+            trackSelector.setParameters(
+                trackSelector.buildUponParameters()
+                    .setTrackTypeDisabled(TRACK_TYPE_TEXT, true)
+            )
+        }
+    }
+
+    fun areKloudSubtitlesVisible(): Boolean {
+        if (kloudSubtitlesHidden) return false
+        if (currentSubtitles != null) return true
+        return exoPlayer?.currentTracks?.groups
+            ?.any { it.type == TRACK_TYPE_TEXT && it.isSelected } == true
+    }
+
     /**
      * @return True if the player should be reloaded
      * */
@@ -547,7 +591,7 @@ class CS3IPlayer : IPlayer {
                     ?.let { (trackGroup, trackIndex) ->
                         trackSelector.setParameters(
                             trackSelector.buildUponParameters()
-                                .setTrackTypeDisabled(TRACK_TYPE_TEXT, false)
+                                .setTrackTypeDisabled(TRACK_TYPE_TEXT, kloudSubtitlesHidden)
                                 .setOverrideForType(TrackSelectionOverride(trackGroup, trackIndex))
                         )
                     }
@@ -1641,6 +1685,7 @@ class CS3IPlayer : IPlayer {
             exoPlayer?.prepare()
             applyKloudVolumeBoost(context)
             applyKloudDialogueBoost(context)
+            if (kloudSubtitlesHidden) setKloudSubtitlesVisible(false)
 
             // For offline fragmented MP4s, FLAG_MERGE_FRAGMENTED_SIDX builds the SIDX seek map
             // incrementally as data is buffered. The initial seek resolves to the nearest merged

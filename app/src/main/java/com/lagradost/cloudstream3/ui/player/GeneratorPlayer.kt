@@ -226,6 +226,11 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
 
         currentSelectedSubtitles = subtitle
+        // Kloud: manually picking a subtitle in the menu turns
+        // the subtitle toggle icon back ON.
+        if (userInitiated && subtitle != null) {
+            (player as? CS3IPlayer)?.setKloudSubtitlesVisible(true)
+        }
         //Log.i(TAG, "setSubtitles = $subtitle")
         return player.setPreferredSubtitles(subtitle)
     }
