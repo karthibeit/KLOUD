@@ -909,53 +909,7 @@
                         android:paddingTop="10dp"
                         android:paddingBottom="10dp">
 
-                        <!-- Kloud: icon-only volume boost / night mode, same button row -->
-                        <ImageView
-                            android:id="@+id/player_volume_boost_toggle"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginEnd="6dp"
-                            android:background="@drawable/kloud_icon_chip_off"
-                            android:clickable="true"
-                            android:contentDescription="Volume boost"
-                            android:focusable="true"
-                            android:focusableInTouchMode="true"
-                            android:nextFocusRight="@id/player_night_mode_toggle"
-                            android:padding="8dp"
-                            android:src="@drawable/kloud_ic_volume_boost" />
-
-                        <ImageView
-                            android:id="@+id/player_night_mode_toggle"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginEnd="6dp"
-                            android:background="@drawable/kloud_icon_chip_off"
-                            android:clickable="true"
-                            android:contentDescription="Night mode"
-                            android:focusable="true"
-                            android:focusableInTouchMode="true"
-                            android:nextFocusLeft="@id/player_volume_boost_toggle"
-                            android:nextFocusRight="@id/player_dialogue_boost_toggle"
-                            android:padding="8dp"
-                            android:src="@drawable/kloud_ic_night_mode" />
-
-                        <ImageView
-                            android:id="@+id/player_dialogue_boost_toggle"
-                            android:layout_width="36dp"
-                            android:layout_height="36dp"
-                            android:layout_gravity="center_vertical"
-                            android:layout_marginEnd="6dp"
-                            android:background="@drawable/kloud_icon_chip_off"
-                            android:clickable="true"
-                            android:contentDescription="Dialogue boost"
-                            android:focusable="true"
-                            android:focusableInTouchMode="true"
-                            android:nextFocusLeft="@id/player_night_mode_toggle"
-                            android:nextFocusRight="@id/player_subtitle_toggle"
-                            android:padding="8dp"
-                            android:src="@drawable/kloud_ic_dialogue_boost" />
+                        <!-- Kloud: subtitle (CC) toggle, same button row; volume/night/dialogue live in Settings -->
 
                         <ImageView
                             android:id="@+id/player_subtitle_toggle"
@@ -968,7 +922,6 @@
                             android:contentDescription="Subtitles"
                             android:focusable="true"
                             android:focusableInTouchMode="true"
-                            android:nextFocusLeft="@id/player_dialogue_boost_toggle"
                             android:nextFocusRight="@id/player_lock"
                             android:padding="8dp"
                             android:src="@drawable/kloud_ic_subtitles" />

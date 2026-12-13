@@ -112,13 +112,13 @@ object SettingsPlayerScreen : SearchableSettings {
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudNightMode,
                         title = "Night mode",
-                        subtitle = "Compress loud sounds, lift quiet dialogue",
+                        subtitle = "Compress loud sounds, lift quiet dialogue (applies on next playback)",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudDialogueBoost,
                         title = "Dialogue boost",
-                        subtitle = "Lift voices (speech band) so dialogue is clearer",
+                        subtitle = "Lift voices (speech band) so dialogue is clearer (applies on next playback)",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
                     Preference.PreferenceItem.ListPreference(

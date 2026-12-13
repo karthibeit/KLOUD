@@ -190,9 +190,6 @@ class PlayerView @JvmOverloads constructor(
     var playerBuffering: ProgressBar? = null
     var playerBufferingPercent: TextView? = null
     var playerBufferingDetails: TextView? = null
-    var playerVolumeBoostToggle: ImageView? = null
-    var playerNightModeToggle: ImageView? = null
-    var playerDialogueBoostToggle: ImageView? = null
     var playerSubtitleToggle: ImageView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
@@ -272,9 +269,6 @@ class PlayerView @JvmOverloads constructor(
         playerBuffering = root.findViewById(R.id.player_buffering)
         playerBufferingPercent = root.findViewById(R.id.player_buffering_percent)
         playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
-        playerVolumeBoostToggle = root.findViewById(R.id.player_volume_boost_toggle)
-        playerNightModeToggle = root.findViewById(R.id.player_night_mode_toggle)
-        playerDialogueBoostToggle = root.findViewById(R.id.player_dialogue_boost_toggle)
         playerSubtitleToggle = root.findViewById(R.id.player_subtitle_toggle)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
@@ -305,35 +299,6 @@ class PlayerView @JvmOverloads constructor(
      * Called once after [bindViews].  Sets up the preview seek-bar, subtitle style listener,
      * player callbacks and basic controls; then delegates gesture/input setup to [gestureHelper].
      */
-    private fun refreshAudioToggleChips() {
-        val settings = AppSettings(context)
-        val boost = settings.player.kloudVolumeBoost.get()
-        val night = settings.player.kloudNightMode.get()
-        val dialogue = settings.player.kloudDialogueBoost.get()
-        // Icon-only toggles: indigo fill = ON, translucent + dimmed icon = OFF.
-        playerVolumeBoostToggle?.apply {
-            contentDescription = if (boost) "Volume boost on" else "Volume boost off"
-            alpha = if (boost) 1f else 0.55f
-            setBackgroundResource(
-                if (boost) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
-            )
-        }
-        playerNightModeToggle?.apply {
-            contentDescription = if (night) "Night mode on" else "Night mode off"
-            alpha = if (night) 1f else 0.55f
-            setBackgroundResource(
-                if (night) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
-            )
-        }
-        playerDialogueBoostToggle?.apply {
-            contentDescription = if (dialogue) "Dialogue boost on" else "Dialogue boost off"
-            alpha = if (dialogue) 1f else 0.55f
-            setBackgroundResource(
-                if (dialogue) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
-            )
-        }
-    }
-
     // Kloud: buffer health (seconds buffered ahead, color-coded)
     // + live measured download speed. Badges live in the bottom
     // button row, so they auto-hide with the controls.
@@ -383,32 +348,10 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
-    private fun setupAudioToggleChips() {
-        refreshAudioToggleChips()
-        playerVolumeBoostToggle?.setOnClickListener {
-            val settings = AppSettings(context)
-            val newValue = !settings.player.kloudVolumeBoost.get()
-            settings.player.kloudVolumeBoost.set(newValue)
-            (player as? CS3IPlayer)?.setKloudVolumeBoostLive(context, newValue)
-            refreshAudioToggleChips()
-            callbacks?.onPlayerInteraction()
-        }
-        playerNightModeToggle?.setOnClickListener {
-            val settings = AppSettings(context)
-            val newValue = !settings.player.kloudNightMode.get()
-            settings.player.kloudNightMode.set(newValue)
-            (player as? CS3IPlayer)?.setKloudNightModeLive(context, newValue)
-            refreshAudioToggleChips()
-            callbacks?.onPlayerInteraction()
-        }
-        playerDialogueBoostToggle?.setOnClickListener {
-            val settings = AppSettings(context)
-            val newValue = !settings.player.kloudDialogueBoost.get()
-            settings.player.kloudDialogueBoost.set(newValue)
-            (player as? CS3IPlayer)?.setKloudDialogueBoostLive(context, newValue)
-            refreshAudioToggleChips()
-            callbacks?.onPlayerInteraction()
-        }
+    // Kloud: CC toggle stays in the player row; volume boost /
+    // night mode / dialogue boost live in Settings -> Player ->
+    // Kloud only (same prefs, applied at playback start).
+    private fun setupSubtitleToggle() {
         playerSubtitleToggle?.setOnClickListener {
             val cs3 = player as? CS3IPlayer
             cs3?.setKloudSubtitlesVisible(!(cs3.areKloudSubtitlesVisible()))
@@ -418,7 +361,7 @@ class PlayerView @JvmOverloads constructor(
     }
 
     fun initialize() {
-        setupAudioToggleChips()
+        setupSubtitleToggle()
         kloudStatsHandler.removeCallbacks(kloudStatsRunnable)
         kloudStatsHandler.post(kloudStatsRunnable)
         resizeMode = DataStoreHelper.resizeMode
