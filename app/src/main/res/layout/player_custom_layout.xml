@@ -826,7 +826,7 @@
                         android:layout_weight="1"
                         app:bar_height="2dp"
                         app:layout_constraintBottom_toBottomOf="@id/exo_position"
-                        app:layout_constraintEnd_toStartOf="@id/exo_duration"
+                        app:layout_constraintEnd_toStartOf="@+id/time_right_container"
                         app:layout_constraintStart_toEndOf="@+id/exo_position"
                         app:played_color="@color/kloudIndigoBright"
 
@@ -835,60 +835,62 @@
                         app:scrubber_enabled_size="24dp"
                         app:unplayed_color="@color/videoProgress" />
 
-                    <TextView
-                        android:id="@id/exo_duration"
+                    <FrameLayout
+                        android:id="@+id/time_right_container"
                         android:layout_width="wrap_content"
                         android:layout_height="30dp"
-                        android:layout_gravity="center|center_vertical"
-
                         android:layout_marginEnd="20dp"
-                        android:includeFontPadding="false"
-                        android:minWidth="50dp"
-                        android:paddingLeft="4dp"
-                        android:paddingRight="4dp"
-                        android:textColor="@android:color/white"
-                        android:textSize="14sp"
-                        android:textStyle="normal"
-                        app:layout_constraintBaseline_toBaselineOf="@id/exo_position"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        tools:text="23:20" />
+                        app:layout_constraintBottom_toBottomOf="@id/exo_position"
+                        app:layout_constraintEnd_toEndOf="parent">
 
-                    <TextView
-                        android:id="@+id/time_live"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_gravity="center|center_vertical"
-                        android:layout_marginEnd="20dp"
-                        android:includeFontPadding="false"
-                        android:minWidth="50dp"
-                        android:paddingLeft="4dp"
-                        android:paddingRight="4dp"
-                        android:textColor="@android:color/white"
-                        android:textSize="14sp"
-                        android:textStyle="normal"
-                        android:visibility="gone"
-                        app:layout_constraintBaseline_toBaselineOf="@id/exo_position"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        android:text="@string/player_is_live" />
+                        <TextView
+                            android:id="@id/exo_duration"
+                            android:layout_width="wrap_content"
+                            android:layout_height="30dp"
+                            android:layout_gravity="end|center_vertical"
+                            android:singleLine="true"
+                            android:includeFontPadding="false"
+                            android:minWidth="50dp"
+                            android:paddingLeft="4dp"
+                            android:paddingRight="4dp"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp"
+                            android:textStyle="normal"
+                            tools:text="23:20" />
 
-                    <TextView
-                        android:id="@+id/time_left"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_gravity="center|center_vertical"
+                        <TextView
+                            android:id="@+id/time_live"
+                            android:layout_width="wrap_content"
+                            android:layout_height="30dp"
+                            android:layout_gravity="end|center_vertical"
+                            android:singleLine="true"
+                            android:includeFontPadding="false"
+                            android:minWidth="50dp"
+                            android:paddingLeft="4dp"
+                            android:paddingRight="4dp"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp"
+                            android:textStyle="normal"
+                            android:visibility="gone"
+                            android:text="@string/player_is_live" />
 
-                        android:layout_marginEnd="20dp"
-                        android:includeFontPadding="false"
-                        android:minWidth="50dp"
-                        android:paddingLeft="4dp"
-                        android:paddingRight="4dp"
-                        android:textColor="@android:color/white"
-                        android:textSize="14sp"
-                        android:textStyle="normal"
-                        android:visibility="gone"
-                        app:layout_constraintBaseline_toBaselineOf="@id/exo_position"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        tools:text="-23:20" />
+                        <TextView
+                            android:id="@+id/time_left"
+                            android:layout_width="wrap_content"
+                            android:layout_height="30dp"
+                            android:layout_gravity="end|center_vertical"
+                            android:singleLine="true"
+                            android:includeFontPadding="false"
+                            android:minWidth="50dp"
+                            android:paddingLeft="4dp"
+                            android:paddingRight="4dp"
+                            android:textColor="@android:color/white"
+                            android:textSize="14sp"
+                            android:textStyle="normal"
+                            android:visibility="gone"
+                            tools:text="-23:20" />
+
+                    </FrameLayout>
 
                 </androidx.constraintlayout.widget.ConstraintLayout>
 

@@ -200,6 +200,9 @@ class PlayerView @JvmOverloads constructor(
     private val kloudStatsRunnable = object : Runnable {
         override fun run() {
             updateKloudStats()
+            // Keep end clock time correct while paused (it shifts
+            // with wall-clock time even when position doesn't).
+            if (durationMode) updateRemainingTime()
             kloudStatsHandler.postDelayed(this, 1000)
         }
     }
@@ -1048,9 +1051,22 @@ class PlayerView @JvmOverloads constructor(
         }
 
         if (duration != null && duration > 1 && position != null) {
-            val remainingTimeSeconds = (duration - position + 500) / 1000
+            val remainingMs = (duration - position).coerceAtLeast(0)
+            val remainingTimeSeconds = (remainingMs + 500) / 1000
+            // Kloud: append end clock time, e.g. "-1:00:00 \u2022 9:00 PM"
+            // (no "ends" word). Adjusted for playback speed; format
+            // respects the device 12/24-hour setting.
+            val speed = player.getPlaybackSpeed().takeIf { it > 0f } ?: 1f
+            val endAtMs = System.currentTimeMillis() +
+                (remainingMs / speed).toLong()
+            val endClock = android.text.format.DateFormat
+                .getTimeFormat(context).format(java.util.Date(endAtMs))
             @SuppressLint("SetTextI18n")
-            timeLeft?.text = "-${DateUtils.formatElapsedTime(remainingTimeSeconds)}"
+            timeLeft?.text =
+                "-${DateUtils.formatElapsedTime(remainingTimeSeconds)} \u2022 $endClock"
+        } else {
+            // Duration unknown: nothing meaningful to show.
+            timeLeft?.text = ""
         }
     }
 
