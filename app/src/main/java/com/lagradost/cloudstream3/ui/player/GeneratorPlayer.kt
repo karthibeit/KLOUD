@@ -2167,7 +2167,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             // full details on TV where width allows.
             val parts = if (isLayout(TV)) {
                 mutableListOf(
-                    "Actual: ${width}×${height}",
+                    "${width}×${height}",
                     tier(width, height)
                 )
             } else {

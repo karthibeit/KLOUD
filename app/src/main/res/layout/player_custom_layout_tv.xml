@@ -1105,9 +1105,25 @@
                             android:focusable="true"
                             android:focusableInTouchMode="true"
                             android:nextFocusLeft="@id/player_volume_boost_toggle"
-                            android:nextFocusRight="@id/player_skip_op"
+                            android:nextFocusRight="@id/player_dialogue_boost_toggle"
                             android:padding="6dp"
                             android:src="@drawable/kloud_ic_night_mode" />
+
+                        <ImageView
+                            android:id="@+id/player_dialogue_boost_toggle"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
+                            android:layout_gravity="center_vertical"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/kloud_icon_chip_off"
+                            android:clickable="true"
+                            android:contentDescription="Dialogue boost"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:nextFocusLeft="@id/player_night_mode_toggle"
+                            android:nextFocusRight="@id/player_skip_op"
+                            android:padding="6dp"
+                            android:src="@drawable/kloud_ic_dialogue_boost" />
 
                                                 <FrameLayout
                             android:layout_width="0dp"
@@ -1134,7 +1150,7 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/player_skip_op"
                             style="@style/VideoButtonTV"
-                            android:nextFocusLeft="@id/player_night_mode_toggle"
+                            android:nextFocusLeft="@id/player_dialogue_boost_toggle"
                             android:nextFocusRight="@id/player_skip_episode"
                             android:nextFocusUp="@id/player_pause_play"
                             android:nextFocusDown="@id/player_skip_episode"
@@ -1219,6 +1235,45 @@
                             android:text="@string/compressor"
                             app:icon="@drawable/ic_compressor_24" />
                     
+                        <!-- Kloud: buffer health + live download speed -->
+                    <TextView
+                        android:id="@+id/player_buffer_health"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/kloud_chip_off"
+                        android:focusable="false"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:textColor="#4ADE80"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="● +45s"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/player_download_speed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_vertical"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/kloud_chip_off"
+                        android:focusable="false"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:textColor="@color/white"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:visibility="gone"
+                        tools:text="18 Mbps"
+                        tools:visibility="visible" />
+
                         <!-- Kloud: ACTUAL playing resolution, right bottom below seek bar -->
                     <TextView
                         android:id="@+id/player_actual_resolution"
@@ -1237,7 +1292,7 @@
                         android:textSize="12sp"
                         android:textStyle="bold"
                         android:visibility="gone"
-                        tools:text="Actual: 1920×1080 • 1080p • HEVC"
+                        tools:text="1920×1080 • 1080p • HEVC"
                         tools:visibility="visible" />
                         </LinearLayout>
                 </HorizontalScrollView>

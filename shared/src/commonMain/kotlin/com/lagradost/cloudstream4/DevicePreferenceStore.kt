@@ -212,6 +212,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudSubOffsetMs = preferences.getInt("kloud_sub_offset_ms", 0)
     val kloudVolumeBoost = preferences.getBoolean("kloud_volume_boost", false)
     val kloudNightMode = preferences.getBoolean("kloud_night_mode", false)
+    val kloudDialogueBoost = preferences.getBoolean("kloud_dialogue_boost", false)
     val kloudSkipIntro = preferences.getBoolean("kloud_skip_intro", true)
 }
 

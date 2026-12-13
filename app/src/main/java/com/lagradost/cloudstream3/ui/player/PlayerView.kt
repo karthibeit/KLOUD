@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
+import android.graphics.Color
+import java.util.Locale
 import android.graphics.drawable.Animatable2
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.AnimatedVectorDrawable
@@ -190,6 +192,16 @@ class PlayerView @JvmOverloads constructor(
     var playerBufferingDetails: TextView? = null
     var playerVolumeBoostToggle: ImageView? = null
     var playerNightModeToggle: ImageView? = null
+    var playerDialogueBoostToggle: ImageView? = null
+    var playerBufferHealth: TextView? = null
+    var playerDownloadSpeed: TextView? = null
+    private val kloudStatsHandler = Handler(Looper.getMainLooper())
+    private val kloudStatsRunnable = object : Runnable {
+        override fun run() {
+            updateKloudStats()
+            kloudStatsHandler.postDelayed(this, 1000)
+        }
+    }
     private val bufferingHandler = Handler(Looper.getMainLooper())
     private val bufferingRunnable = object : Runnable {
         override fun run() {
@@ -258,6 +270,9 @@ class PlayerView @JvmOverloads constructor(
         playerBufferingDetails = root.findViewById(R.id.player_buffering_details)
         playerVolumeBoostToggle = root.findViewById(R.id.player_volume_boost_toggle)
         playerNightModeToggle = root.findViewById(R.id.player_night_mode_toggle)
+        playerDialogueBoostToggle = root.findViewById(R.id.player_dialogue_boost_toggle)
+        playerBufferHealth = root.findViewById(R.id.player_buffer_health)
+        playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -289,6 +304,7 @@ class PlayerView @JvmOverloads constructor(
         val settings = AppSettings(context)
         val boost = settings.player.kloudVolumeBoost.get()
         val night = settings.player.kloudNightMode.get()
+        val dialogue = settings.player.kloudDialogueBoost.get()
         // Icon-only toggles: indigo fill = ON, translucent + dimmed icon = OFF.
         playerVolumeBoostToggle?.apply {
             contentDescription = if (boost) "Volume boost on" else "Volume boost off"
@@ -303,6 +319,54 @@ class PlayerView @JvmOverloads constructor(
             setBackgroundResource(
                 if (night) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
             )
+        }
+        playerDialogueBoostToggle?.apply {
+            contentDescription = if (dialogue) "Dialogue boost on" else "Dialogue boost off"
+            alpha = if (dialogue) 1f else 0.55f
+            setBackgroundResource(
+                if (dialogue) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
+            )
+        }
+    }
+
+    // Kloud: buffer health (seconds buffered ahead, color-coded)
+    // + live measured download speed. Badges live in the bottom
+    // button row, so they auto-hide with the controls.
+    private fun updateKloudStats() {
+        val pos = player.getPosition()
+        val buffered = player.getBufferedPosition()
+        if (pos != null && buffered != null) {
+            val aheadSec = ((buffered - pos) / 1000).coerceAtLeast(0)
+            playerBufferHealth?.apply {
+                text = if (aheadSec >= 120) {
+                    "\u25CF +${aheadSec / 60}m%02ds".format(aheadSec % 60)
+                } else {
+                    "\u25CF +${aheadSec}s"
+                }
+                setTextColor(
+                    when {
+                        aheadSec >= 30 -> Color.parseColor("#4ADE80")
+                        aheadSec >= 10 -> Color.parseColor("#FBBF24")
+                        else -> Color.parseColor("#F87171")
+                    }
+                )
+                isVisible = true
+            }
+        } else {
+            playerBufferHealth?.isVisible = false
+        }
+        val mbps = player.getDownloadSpeedMbps()
+        if (mbps != null) {
+            playerDownloadSpeed?.apply {
+                text = if (mbps < 10) {
+                    String.format(Locale.US, "%.1f Mbps", mbps)
+                } else {
+                    String.format(Locale.US, "%.0f Mbps", mbps)
+                }
+                isVisible = true
+            }
+        } else {
+            playerDownloadSpeed?.isVisible = false
         }
     }
 
@@ -324,10 +388,20 @@ class PlayerView @JvmOverloads constructor(
             refreshAudioToggleChips()
             callbacks?.onPlayerInteraction()
         }
+        playerDialogueBoostToggle?.setOnClickListener {
+            val settings = AppSettings(context)
+            val newValue = !settings.player.kloudDialogueBoost.get()
+            settings.player.kloudDialogueBoost.set(newValue)
+            (player as? CS3IPlayer)?.setKloudDialogueBoostLive(context, newValue)
+            refreshAudioToggleChips()
+            callbacks?.onPlayerInteraction()
+        }
     }
 
     fun initialize() {
         setupAudioToggleChips()
+        kloudStatsHandler.removeCallbacks(kloudStatsRunnable)
+        kloudStatsHandler.post(kloudStatsRunnable)
         resizeMode = DataStoreHelper.resizeMode
         resize(resizeMode, false)
 
@@ -550,6 +624,7 @@ class PlayerView @JvmOverloads constructor(
         SubtitlesFragment.applyStyleEvent -= subStyleListener
 
         gestureHelper.release()
+        kloudStatsHandler.removeCallbacks(kloudStatsRunnable)
         autoHideHandler.removeCallbacksAndMessages(null)
 
         keepScreenOn(false)

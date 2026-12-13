@@ -221,6 +221,8 @@ interface IPlayer {
     fun getBufferedPercentage(): Int? = null
     /** Buffered position in milliseconds, if known */
     fun getBufferedPosition(): Long? = null
+    /** Real measured download speed in Mbps (smoothed), null if no data yet */
+    fun getDownloadSpeedMbps(): Double? = null
 
     fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
     fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI)

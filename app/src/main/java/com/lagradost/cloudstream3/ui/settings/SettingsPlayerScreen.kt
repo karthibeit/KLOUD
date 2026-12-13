@@ -115,6 +115,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Compress loud sounds, lift quiet dialogue",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudDialogueBoost,
+                        title = "Dialogue boost",
+                        subtitle = "Lift voices (speech band) so dialogue is clearer",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.kloudSubOffsetMs,
                         title = "Subtitle offset (default)",

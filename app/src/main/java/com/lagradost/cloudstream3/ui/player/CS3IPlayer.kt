@@ -34,6 +34,8 @@ import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
@@ -210,6 +212,7 @@ class CS3IPlayer : IPlayer {
     override fun getPosition(): Long? = exoPlayer?.currentPosition
     override fun getBufferedPercentage(): Int? = exoPlayer?.bufferedPercentage
     override fun getBufferedPosition(): Long? = exoPlayer?.bufferedPosition
+    override fun getDownloadSpeedMbps(): Double? = kloudSpeedMeter.mbps()
     override fun getIsPlaying(): Boolean = isPlaying
     override fun getPlaybackSpeed(): Float = playBackSpeed
 
@@ -652,9 +655,105 @@ class CS3IPlayer : IPlayer {
         kloudLoudnessEnhancer = null
     }
 
+    // Kloud dialogue boost: voice-band Equalizer on the audio
+    // session (lifts speech frequencies ~300Hz-3.4kHz, slight
+    // bass cut). Composes with volume boost + night mode.
+    // Same passthrough limitation as volume boost: raw
+    // Dolby/DTS bitstream cannot be equalized in-app.
+    private var kloudEqualizer: android.media.audiofx.Equalizer? = null
+
+    /** Live toggle from player UI: attach/detach without restart. */
+    fun setKloudDialogueBoostLive(context: Context, enabled: Boolean) {
+        if (enabled) {
+            applyKloudDialogueBoost(context, force = true)
+        } else {
+            releaseKloudDialogueBoost()
+        }
+    }
+
+    private fun applyKloudDialogueBoost(context: Context, force: Boolean = false) {
+        releaseKloudDialogueBoost()
+        try {
+            if (!force && !AppSettings(context).player.kloudDialogueBoost.get()) return
+            val sessionId = exoPlayer?.audioSessionId ?: return
+            if (sessionId == 0) return
+            kloudEqualizer = android.media.audiofx.Equalizer(0, sessionId).apply {
+                val range = bandLevelRange // [min, max] millibels
+                for (band in 0 until numberOfBands.toInt()) {
+                    val freqHz = getCenterFreq(band.toShort()) / 1000
+                    val gain = when {
+                        freqHz in 300..3400 -> 750
+                        freqHz < 150 -> -300
+                        freqHz > 8000 -> -200
+                        else -> 0
+                    }.coerceIn(range[0].toInt(), range[1].toInt())
+                    setBandLevel(band.toShort(), gain.toShort())
+                }
+                enabled = true
+            }
+        } catch (t: Throwable) {
+            // Unsupported device/API: playback continues unchanged.
+            logError(t)
+            kloudEqualizer = null
+        }
+    }
+
+    private fun releaseKloudDialogueBoost() {
+        try {
+            kloudEqualizer?.enabled = false
+            kloudEqualizer?.release()
+        } catch (t: Throwable) {
+            logError(t)
+        }
+        kloudEqualizer = null
+    }
+
+    // Kloud live download speed: real network bytes counted by a
+    // TransferListener on the online data-source factory,
+    // EMA-smoothed. Null until first network bytes arrive.
+    private class KloudSpeedMeter : TransferListener {
+        @Volatile private var totalBytes = 0L
+        private var lastBytes = 0L
+        private var lastTimeMs = 0L
+        private var emaMbps: Double? = null
+
+        override fun onBytesTransferred(
+            source: DataSource,
+            dataSpec: DataSpec,
+            isNetwork: Boolean,
+            bytesTransferred: Int
+        ) {
+            if (isNetwork && bytesTransferred > 0) {
+                synchronized(this) { totalBytes += bytesTransferred }
+            }
+        }
+
+        @Synchronized
+        fun mbps(): Double? {
+            val now = System.currentTimeMillis()
+            if (totalBytes == 0L) return null
+            if (lastTimeMs == 0L) {
+                lastTimeMs = now
+                lastBytes = totalBytes
+                return emaMbps
+            }
+            val elapsedMs = now - lastTimeMs
+            if (elapsedMs < 300) return emaMbps
+            val deltaBytes = totalBytes - lastBytes
+            val instant = deltaBytes * 8.0 / elapsedMs / 1000.0 // Mbps
+            emaMbps = emaMbps?.let { it * 0.6 + instant * 0.4 } ?: instant
+            lastTimeMs = now
+            lastBytes = totalBytes
+            return emaMbps
+        }
+    }
+
+    private val kloudSpeedMeter = KloudSpeedMeter()
+
     private fun releasePlayer(saveTime: Boolean = true) {
         Log.i(TAG, "releasePlayer")
         releaseKloudVolumeBoost()
+        releaseKloudDialogueBoost()
         eventLooperIndex += 1
         if (saveTime)
             updatedTime()
@@ -1369,6 +1468,9 @@ class CS3IPlayer : IPlayer {
         val extractorFactor = UpdatedDefaultExtractorsFactory()
             .setFragmentedMp4ExtractorFlags(FragmentedMp4Extractor.FLAG_MERGE_FRAGMENTED_SIDX)
 
+        // Kloud: count real network bytes for live download speed.
+        onlineSource?.setTransferListener(kloudSpeedMeter)
+
         // Create an online connection with cache for all online sources
         val dataSourceFactory = if (onlineSource == null) {
             null
@@ -1538,6 +1640,7 @@ class CS3IPlayer : IPlayer {
             event(PlayerAttachedEvent(exoPlayer))
             exoPlayer?.prepare()
             applyKloudVolumeBoost(context)
+            applyKloudDialogueBoost(context)
 
             // For offline fragmented MP4s, FLAG_MERGE_FRAGMENTED_SIDX builds the SIDX seek map
             // incrementally as data is buffered. The initial seek resolves to the nearest merged
