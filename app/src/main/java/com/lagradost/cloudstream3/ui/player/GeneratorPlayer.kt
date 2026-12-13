@@ -79,6 +79,7 @@ import com.lagradost.cloudstream3.subtitles.AbstractSubtitleEntities.SubtitleSea
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.subtitleProviders
 import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup
 import com.lagradost.cloudstream3.ui.player.CS3IPlayer.Companion.preferredAudioTrackLanguage
+import com.lagradost.cloudstream3.ui.player.live.LivePreviewTimeBar
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.updateForcedEncoding
 import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSubtitleMimeType
 import com.lagradost.cloudstream3.ui.player.source_priority.LinkSource
@@ -2224,17 +2225,20 @@ class GeneratorPlayer : FullScreenPlayer() {
     private var kloudSkipKey: String? = null
 
     /**
-     * When Kloud scene skip is on, arm CringeMDB/Filmiway timed
-     * scenes for the current movie and seek past each one as
-     * playback reaches it. Re-arms per player instance (episode
-     * change); movies only.
+     * Arm CringeMDB/Filmiway timed scenes for the current movie:
+     * red segments on the seek bar (color only, no details), and
+     * — when Kloud scene skip is on — seek past each scene as
+     * playback reaches it. Markers show when kids mode OR scene
+     * skip is on, so a parent sees flagged ranges even without
+     * auto-skip. Re-arms per player instance; movies only.
      */
     private fun startKloudSceneSkip(instance: Int) {
         val ctx = context ?: return
-        if (!KloudSafety.isSceneSkip(ctx)) return
+        val skipEnabled = KloudSafety.isSceneSkip(ctx)
+        if (!skipEnabled && !KloudSafety.isKidsMode(ctx)) return
         val response = viewModel.state.generatorState?.response ?: return
         if (response.isEpisodeBased()) return
-        val key = "$instance|${response.name}|${response.year}"
+        val key = "$instance|${response.name}|${response.year}|$skipEnabled"
         if (key == kloudSkipKey && kloudSkipJob?.isActive == true) return
         kloudSkipKey = key
         kloudSkipJob?.cancel()
@@ -2244,31 +2248,48 @@ class GeneratorPlayer : FullScreenPlayer() {
             ) {
                 KloudSafety.armedScenes(response.name, response.year)
             }
-            if (scenes.isEmpty()) {
-                showToast(
-                    "Kloud scene skip: no scene timestamps found for " +
-                        KloudSafety.cleanReleaseTitle(
-                            response.name, response.year
-                        ).display
-                )
-                return@launch
-            }
-            showToast(
-                "Kloud scene skip: ${scenes.size} scene(s) armed"
-            )
             val ranges = scenes.mapNotNull { scene ->
                 val start = scene.startSec ?: return@mapNotNull null
                 val end = scene.endSec ?: return@mapNotNull null
                 (start * 1000L) to (end * 1000L)
             }
+            val seekBar = view?.findViewById<LivePreviewTimeBar>(
+                R.id.exo_progress
+            )
+            if (ranges.isEmpty()) {
+                seekBar?.setSceneMarkers(emptyList(), null)
+                if (skipEnabled) {
+                    showToast(
+                        "Kloud scene skip: no scene timestamps found for " +
+                            KloudSafety.cleanReleaseTitle(
+                                response.name, response.year
+                            ).display
+                    )
+                }
+                return@launch
+            }
+            if (skipEnabled) {
+                showToast(
+                    "Kloud scene skip: ${ranges.size} scene(s) armed"
+                )
+            }
             while (isActive) {
+                // Duration may arrive after arming; markers redraw
+                // only when it actually changes.
+                seekBar?.setSceneMarkers(ranges, player.getDuration())
+                if (skipEnabled) {
+                    val pos = player.getPosition()
+                    val hit = pos?.let { p ->
+                        ranges.firstOrNull { (start, end) ->
+                            p in (start - 1500) until end
+                        }
+                    }
+                    if (hit != null) {
+                        player.seekTo(hit.second + 500)
+                        showToast("Kloud: scene skipped")
+                    }
+                }
                 delay(500)
-                val pos = player.getPosition() ?: continue
-                val hit = ranges.firstOrNull { (start, end) ->
-                    pos in (start - 1500) until end
-                } ?: continue
-                player.seekTo(hit.second + 500)
-                showToast("Kloud: scene skipped")
             }
         }
     }
