@@ -245,6 +245,28 @@
             android:key="kloud_filter_sub_words"
             android:summary="Replace vulgar words in subtitles with ****"
             android:title="Filter subtitle words" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_always_stats"
+            android:summary="Keep buffer health and download speed visible during playback"
+            android:title="Always show buffer &amp; speed" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_always_buffer"
+            android:summary="Seconds buffered ahead, color-coded"
+            android:title="Always show buffer health" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_always_speed"
+            android:summary="Live measured Mbps"
+            android:title="Always show download speed" />
+        <ListPreference
+            android:defaultValue="top_right"
+            android:entries="@array/kloud_stats_position_entries"
+            android:entryValues="@array/kloud_stats_position_values"
+            android:key="kloud_stats_position"
+            android:summary="Corner for the always-visible overlay"
+            android:title="Buffer &amp; speed position" />
         <Preference
             android:key="kloud_custom_skips"
             android:summary="Parent-marked skip ranges, export/import"

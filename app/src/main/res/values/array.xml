@@ -425,4 +425,14 @@
         <item>VISCII</item>
         <item>Windows-1258</item>
     </string-array>
+
+    <string-array name="kloud_stats_position_entries">
+        <item>Top right</item>
+        <item>Bottom right</item>
+    </string-array>
+
+    <string-array name="kloud_stats_position_values">
+        <item>top_right</item>
+        <item>bottom_right</item>
+    </string-array>
 </resources>

@@ -198,6 +198,9 @@ class PlayerView @JvmOverloads constructor(
     var playerMarkSkip: ImageView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
+    var playerKloudStatsOverlay: android.view.View? = null
+    var playerBufferHealthOverlay: TextView? = null
+    var playerDownloadSpeedOverlay: TextView? = null
     private val kloudStatsHandler = Handler(Looper.getMainLooper())
     private val kloudStatsRunnable = object : Runnable {
         override fun run() {
@@ -278,6 +281,11 @@ class PlayerView @JvmOverloads constructor(
         playerMarkSkip = root.findViewById(R.id.player_mark_skip)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
+        playerKloudStatsOverlay = root.findViewById(R.id.player_kloud_stats_overlay)
+        playerBufferHealthOverlay =
+            root.findViewById(R.id.player_buffer_health_overlay)
+        playerDownloadSpeedOverlay =
+            root.findViewById(R.id.player_download_speed_overlay)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -307,7 +315,10 @@ class PlayerView @JvmOverloads constructor(
      */
     // Kloud: buffer health (seconds buffered ahead, color-coded)
     // + live measured download speed. Badges live in the bottom
-    // button row, so they auto-hide with the controls.
+    // button row (auto-hide with controls) AND in an
+    // always-visible corner overlay controlled by Settings ->
+    // Player -> Kloud (master + per-item toggles + position,
+    // applied live on this 1s tick).
     private fun updateKloudStats() {
         val subsOn = (player as? CS3IPlayer)?.areKloudSubtitlesVisible() ?: false
         playerSubtitleToggle?.apply {
@@ -317,41 +328,83 @@ class PlayerView @JvmOverloads constructor(
                 if (subsOn) R.drawable.kloud_icon_chip_on else R.drawable.kloud_icon_chip_off
             )
         }
+        val prefs = try {
+            AppSettings(context).player
+        } catch (e: Exception) {
+            null
+        }
+        val overlayOn = prefs?.kloudAlwaysStats?.get() ?: true
+        val overlayBuffer = overlayOn &&
+            (prefs?.kloudAlwaysBuffer?.get() ?: true)
+        val overlaySpeed = overlayOn &&
+            (prefs?.kloudAlwaysSpeed?.get() ?: true)
+        playerKloudStatsOverlay?.apply {
+            val bottom = prefs?.kloudStatsPosition?.get() == "bottom_right"
+            val lp = layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                val density = resources.displayMetrics.density
+                lp.gravity = if (bottom) {
+                    android.view.Gravity.BOTTOM or android.view.Gravity.END
+                } else {
+                    android.view.Gravity.TOP or android.view.Gravity.END
+                }
+                lp.topMargin = if (bottom) 0 else (12 * density).toInt()
+                lp.bottomMargin = if (bottom) (72 * density).toInt() else 0
+                lp.marginEnd = (12 * density).toInt()
+                layoutParams = lp
+            }
+        }
+        var overlayAnyVisible = false
         val pos = player.getPosition()
         val buffered = player.getBufferedPosition()
         if (pos != null && buffered != null) {
             val aheadSec = ((buffered - pos) / 1000).coerceAtLeast(0)
+            val label = if (aheadSec >= 120) {
+                "\u25CF +${aheadSec / 60}m%02ds".format(aheadSec % 60)
+            } else {
+                "\u25CF +${aheadSec}s"
+            }
+            val color = when {
+                aheadSec >= 30 -> Color.parseColor("#4ADE80")
+                aheadSec >= 10 -> Color.parseColor("#FBBF24")
+                else -> Color.parseColor("#F87171")
+            }
             playerBufferHealth?.apply {
-                text = if (aheadSec >= 120) {
-                    "\u25CF +${aheadSec / 60}m%02ds".format(aheadSec % 60)
-                } else {
-                    "\u25CF +${aheadSec}s"
-                }
-                setTextColor(
-                    when {
-                        aheadSec >= 30 -> Color.parseColor("#4ADE80")
-                        aheadSec >= 10 -> Color.parseColor("#FBBF24")
-                        else -> Color.parseColor("#F87171")
-                    }
-                )
+                text = label
+                setTextColor(color)
                 isVisible = true
+            }
+            playerBufferHealthOverlay?.apply {
+                text = label
+                setTextColor(color)
+                isVisible = overlayBuffer
+                if (overlayBuffer) overlayAnyVisible = true
             }
         } else {
             playerBufferHealth?.isVisible = false
+            playerBufferHealthOverlay?.isVisible = false
         }
         val mbps = player.getDownloadSpeedMbps()
         if (mbps != null) {
+            val label = if (mbps < 10) {
+                String.format(Locale.US, "%.1f Mbps", mbps)
+            } else {
+                String.format(Locale.US, "%.0f Mbps", mbps)
+            }
             playerDownloadSpeed?.apply {
-                text = if (mbps < 10) {
-                    String.format(Locale.US, "%.1f Mbps", mbps)
-                } else {
-                    String.format(Locale.US, "%.0f Mbps", mbps)
-                }
+                text = label
                 isVisible = true
+            }
+            playerDownloadSpeedOverlay?.apply {
+                text = label
+                isVisible = overlaySpeed
+                if (overlaySpeed) overlayAnyVisible = true
             }
         } else {
             playerDownloadSpeed?.isVisible = false
+            playerDownloadSpeedOverlay?.isVisible = false
         }
+        playerKloudStatsOverlay?.isVisible = overlayAnyVisible
     }
 
     // Kloud: CC toggle stays in the player row; volume boost /

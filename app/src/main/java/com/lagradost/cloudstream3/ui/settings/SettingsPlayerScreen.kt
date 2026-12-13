@@ -161,6 +161,34 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAlwaysStats,
+                        title = "Always show buffer & speed",
+                        subtitle = "Keep buffer health and download speed visible during playback",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAlwaysBuffer,
+                        title = "Always show buffer health",
+                        subtitle = "Seconds buffered ahead, color-coded",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAlwaysSpeed,
+                        title = "Always show download speed",
+                        subtitle = "Live measured Mbps",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.kloudStatsPosition,
+                        title = "Buffer & speed position",
+                        subtitle = "Corner for the always-visible overlay",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        entries = mapOf(
+                            "top_right" to "Top right",
+                            "bottom_right" to "Bottom right",
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudSkipIntro,
                         title = "Skip intro / credits",
                         subtitle = "Skip button for series intros and credits",
