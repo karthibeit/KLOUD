@@ -349,7 +349,18 @@ class PlayerView @JvmOverloads constructor(
                     android.view.Gravity.TOP or android.view.Gravity.END
                 }
                 lp.topMargin = if (bottom) 0 else (12 * density).toInt()
-                lp.bottomMargin = if (bottom) (72 * density).toInt() else 0
+                // Bottom corner: sit tight in the corner (12dp)
+                // while controls are hidden; lift above the
+                // seek bar + button row only while controls show
+                // so badges don't cover the resolution badge.
+                val controlsVisible = playerVideoHolder?.let {
+                    it.isVisible && it.alpha > 0.5f
+                } ?: false
+                lp.bottomMargin = when {
+                    !bottom -> 0
+                    controlsVisible -> (108 * density).toInt()
+                    else -> (12 * density).toInt()
+                }
                 lp.marginEnd = (12 * density).toInt()
                 layoutParams = lp
             }

@@ -261,7 +261,7 @@
             android:summary="Live measured Mbps"
             android:title="Always show download speed" />
         <ListPreference
-            android:defaultValue="top_right"
+            android:defaultValue="bottom_right"
             android:entries="@array/kloud_stats_position_entries"
             android:entryValues="@array/kloud_stats_position_values"
             android:key="kloud_stats_position"

@@ -218,7 +218,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudAlwaysStats = preferences.getBoolean("kloud_always_stats", true)
     val kloudAlwaysBuffer = preferences.getBoolean("kloud_always_buffer", true)
     val kloudAlwaysSpeed = preferences.getBoolean("kloud_always_speed", true)
-    val kloudStatsPosition = preferences.getString("kloud_stats_position", "top_right")
+    val kloudStatsPosition = preferences.getString("kloud_stats_position", "bottom_right")
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {
