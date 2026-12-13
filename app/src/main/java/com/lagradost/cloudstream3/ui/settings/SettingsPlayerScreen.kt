@@ -178,6 +178,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Live measured Mbps",
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudAlwaysEndTime,
+                        title = "Always show end time",
+                        subtitle = "Clock time playback finishes, next to download speed",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.player.kloudStatsPosition,
                         title = "Buffer & speed position",

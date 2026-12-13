@@ -260,6 +260,11 @@
             android:key="kloud_always_speed"
             android:summary="Live measured Mbps"
             android:title="Always show download speed" />
+        <SwitchPreference
+            android:defaultValue="true"
+            android:key="kloud_always_end_time"
+            android:summary="Clock time playback finishes, next to download speed"
+            android:title="Always show end time" />
         <ListPreference
             android:defaultValue="bottom_right"
             android:entries="@array/kloud_stats_position_entries"

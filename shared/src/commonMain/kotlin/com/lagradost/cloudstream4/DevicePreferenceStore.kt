@@ -218,6 +218,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudAlwaysStats = preferences.getBoolean("kloud_always_stats", true)
     val kloudAlwaysBuffer = preferences.getBoolean("kloud_always_buffer", true)
     val kloudAlwaysSpeed = preferences.getBoolean("kloud_always_speed", true)
+    val kloudAlwaysEndTime = preferences.getBoolean("kloud_always_end_time", true)
     // v3 key: resets position once so overlay lands bottom-right
     // (dead corner) for everyone; changeable in Settings after.
     val kloudStatsPosition = preferences.getString("kloud_stats_position_v3", "bottom_right")

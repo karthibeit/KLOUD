@@ -201,6 +201,7 @@ class PlayerView @JvmOverloads constructor(
     var playerKloudStatsOverlay: android.view.View? = null
     var playerBufferHealthOverlay: TextView? = null
     var playerDownloadSpeedOverlay: TextView? = null
+    var playerEndTimeOverlay: TextView? = null
     private val kloudStatsHandler = Handler(Looper.getMainLooper())
     private val kloudStatsRunnable = object : Runnable {
         override fun run() {
@@ -286,6 +287,8 @@ class PlayerView @JvmOverloads constructor(
             root.findViewById(R.id.player_buffer_health_overlay)
         playerDownloadSpeedOverlay =
             root.findViewById(R.id.player_download_speed_overlay)
+        playerEndTimeOverlay =
+            root.findViewById(R.id.player_end_time_overlay)
         playerCenterMenu = root.findViewById(R.id.player_center_menu)
         playerFfwd = root.findViewById(R.id.player_ffwd)
         playerFfwdHolder = root.findViewById(R.id.player_ffwd_holder)
@@ -338,6 +341,8 @@ class PlayerView @JvmOverloads constructor(
             (prefs?.kloudAlwaysBuffer?.get() ?: true)
         val overlaySpeed = overlayOn &&
             (prefs?.kloudAlwaysSpeed?.get() ?: true)
+        val overlayEndTime = overlayOn &&
+            (prefs?.kloudAlwaysEndTime?.get() ?: true)
         playerKloudStatsOverlay?.apply {
             // Dead-corner fixed position (default bottom-right):
             // tight 12dp corner margins, never lifts/moves when
@@ -434,6 +439,28 @@ class PlayerView @JvmOverloads constructor(
         } else {
             playerDownloadSpeed?.isVisible = false
             playerDownloadSpeedOverlay?.isVisible = false
+        }
+        // Kloud: end clock time always visible next to speed,
+        // e.g. "9:00 PM". Speed-adjusted; device 12/24h format;
+        // hidden for live / unknown duration.
+        val duration = player.getDuration()
+        if (overlayEndTime && pos != null && duration != null &&
+            duration > 1 && exoProgress?.isAtLiveEdge() != true
+        ) {
+            val remainingMs = (duration - pos).coerceAtLeast(0)
+            val speed = player.getPlaybackSpeed()
+                .takeIf { it > 0f } ?: 1f
+            val endAtMs = System.currentTimeMillis() +
+                (remainingMs / speed).toLong()
+            playerEndTimeOverlay?.apply {
+                text = android.text.format.DateFormat
+                    .getTimeFormat(context)
+                    .format(java.util.Date(endAtMs))
+                isVisible = true
+            }
+            overlayAnyVisible = true
+        } else {
+            playerEndTimeOverlay?.isVisible = false
         }
         playerKloudStatsOverlay?.isVisible = overlayAnyVisible
     }
