@@ -339,29 +339,41 @@ class PlayerView @JvmOverloads constructor(
         val overlaySpeed = overlayOn &&
             (prefs?.kloudAlwaysSpeed?.get() ?: true)
         playerKloudStatsOverlay?.apply {
-            val bottom = prefs?.kloudStatsPosition?.get() == "bottom_right"
+            // Dead-corner fixed position (default bottom-left):
+            // tight 12dp corner margins, never lifts/moves when
+            // controls show.
+            val position = prefs?.kloudStatsPosition?.get()
+                ?: "bottom_left"
             val lp = layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
                 val density = resources.displayMetrics.density
-                lp.gravity = if (bottom) {
-                    android.view.Gravity.BOTTOM or android.view.Gravity.END
-                } else {
-                    android.view.Gravity.TOP or android.view.Gravity.END
+                val corner = (12 * density).toInt()
+                when (position) {
+                    "bottom_right" -> {
+                        lp.gravity = android.view.Gravity.BOTTOM or
+                            android.view.Gravity.END
+                        lp.topMargin = 0
+                        lp.bottomMargin = corner
+                        lp.marginStart = 0
+                        lp.marginEnd = corner
+                    }
+                    "top_right" -> {
+                        lp.gravity = android.view.Gravity.TOP or
+                            android.view.Gravity.END
+                        lp.topMargin = corner
+                        lp.bottomMargin = 0
+                        lp.marginStart = 0
+                        lp.marginEnd = corner
+                    }
+                    else -> { // bottom_left (default)
+                        lp.gravity = android.view.Gravity.BOTTOM or
+                            android.view.Gravity.START
+                        lp.topMargin = 0
+                        lp.bottomMargin = corner
+                        lp.marginStart = corner
+                        lp.marginEnd = 0
+                    }
                 }
-                lp.topMargin = if (bottom) 0 else (12 * density).toInt()
-                // Bottom corner: sit tight in the corner (12dp)
-                // while controls are hidden; lift above the
-                // seek bar + button row only while controls show
-                // so badges don't cover the resolution badge.
-                val controlsVisible = playerVideoHolder?.let {
-                    it.isVisible && it.alpha > 0.5f
-                } ?: false
-                lp.bottomMargin = when {
-                    !bottom -> 0
-                    controlsVisible -> (108 * density).toInt()
-                    else -> (12 * density).toInt()
-                }
-                lp.marginEnd = (12 * density).toInt()
                 layoutParams = lp
             }
         }

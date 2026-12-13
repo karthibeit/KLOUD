@@ -184,8 +184,9 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Corner for the always-visible overlay",
                         icon = painterResource(R.drawable.play_arrow_24px),
                         entries = mapOf(
-                            "top_right" to "Top right",
+                            "bottom_left" to "Bottom left",
                             "bottom_right" to "Bottom right",
+                            "top_right" to "Top right",
                         ),
                     ),
                     Preference.PreferenceItem.SwitchPreference(

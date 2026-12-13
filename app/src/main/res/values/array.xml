@@ -427,12 +427,14 @@
     </string-array>
 
     <string-array name="kloud_stats_position_entries">
-        <item>Top right</item>
+        <item>Bottom left</item>
         <item>Bottom right</item>
+        <item>Top right</item>
     </string-array>
 
     <string-array name="kloud_stats_position_values">
-        <item>top_right</item>
+        <item>bottom_left</item>
         <item>bottom_right</item>
+        <item>top_right</item>
     </string-array>
 </resources>
