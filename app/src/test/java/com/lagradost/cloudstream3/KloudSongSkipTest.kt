@@ -1,6 +1,7 @@
 package com.lagradost.cloudstream3
 
 import com.lagradost.cloudstream3.kloud.KloudSongSkip
+import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -142,6 +143,34 @@ class KloudSongSkipTest {
         assertTrue(
             "dialogue score ${dialogue.score}",
             dialogue.score < 0.45f
+        )
+    }
+
+    @Test
+    fun `mute window estimates word position in cue`() {
+        // Word near the end of a 4s cue starting at 10s.
+        val text = "I told you already, that is bullshit man"
+        val windows = KloudSubtitleFilter.muteWindows(
+            10_000L, 14_000L, text
+        )
+        assertEquals(1, windows.size)
+        val (start, end) = windows[0]
+        // Proportional: word starts ~72% through the cue.
+        assertTrue(start in 12_500L..13_200L)
+        assertTrue(end - start >= 600L)
+        assertTrue(end <= 14_250L)
+        // Clean cue: no windows. Innocent substring: none.
+        assertTrue(
+            KloudSubtitleFilter.muteWindows(
+                0L, 3_000L, "This class is classic"
+            ).isEmpty()
+        )
+        // Tamil transliterated word mutes too.
+        assertEquals(
+            1,
+            KloudSubtitleFilter.muteWindows(
+                0L, 3_000L, "dei thevdiya paiya"
+            ).size
         )
     }
 

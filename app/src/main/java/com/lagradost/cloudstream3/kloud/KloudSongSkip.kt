@@ -67,7 +67,7 @@ object KloudSongSkip {
 
     // ------------------------------------------------ subtitle timeline
 
-    private data class Cue(
+    data class Cue(
         val startMs: Long,
         val endMs: Long,
         val text: String,

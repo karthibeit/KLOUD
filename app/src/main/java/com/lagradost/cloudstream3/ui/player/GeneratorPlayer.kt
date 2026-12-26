@@ -54,6 +54,7 @@ import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.cloudstream3.kloud.KloudCustomSkips
 import com.lagradost.cloudstream3.kloud.KloudSongSkip
+import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.getAniListId
@@ -2578,6 +2579,22 @@ class GeneratorPlayer : FullScreenPlayer() {
                                         if (body.length > 3_000_000) {
                                             emptyList()
                                         } else {
+                                            // Exact cue times also
+                                            // feed vulgar-word mute.
+                                            val windows =
+                                                KloudSongSkip
+                                                    .parseCues(body)
+                                                    .flatMap { cue ->
+                                                        KloudSubtitleFilter
+                                                            .muteWindows(
+                                                                cue.startMs,
+                                                                cue.endMs,
+                                                                cue.text
+                                                            )
+                                                    }
+                                            KloudSubtitleFilter
+                                                .MuteState
+                                                .setPrescanWindows(windows)
                                             KloudSongSkip
                                                 .songRangesFromSubtitle(body)
                                         }
@@ -2751,6 +2768,64 @@ class GeneratorPlayer : FullScreenPlayer() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+
+    private var kloudMuteJob: Job? = null
+    private var kloudMuteKey: String? = null
+
+    /**
+     * Kloud vulgar-word audio mute: when subtitles contain
+     * a filtered word, mute audio for that word's estimated
+     * window (proportional position in cue, padded), then
+     * ramp volume back. Silent — no on-screen text. Needs
+     * subtitles (pre-scanned external or live embedded
+     * cues); without subtitles words cannot be known.
+     * Stereo/PCM volume always obeys; bitstream
+     * passthrough to a receiver may ignore player volume.
+     */
+    private fun startKloudMuteWords(instance: Int) {
+        val ctx = context ?: return
+        val enabled = AppSettings(ctx).player
+            .kloudMuteVulgarAudio.get()
+        KloudSubtitleFilter.MuteState.enabled = enabled
+        val key = "$instance|$enabled"
+        if (key == kloudMuteKey && kloudMuteJob?.isActive == true) return
+        kloudMuteKey = key
+        kloudMuteJob?.cancel()
+        KloudSubtitleFilter.MuteState.reset()
+        if (!enabled) return
+        kloudMuteJob = viewLifecycleOwner.lifecycleScope.launch {
+            var baseVolume = -1f
+            var factor = 1f
+            while (isActive) {
+                delay(50)
+                val pos = player.getPosition() ?: continue
+                val paused =
+                    currentPlayerStatus == CSPlayerLoading.IsPaused
+                val shouldMute = !paused &&
+                    KloudSubtitleFilter.MuteState.isMutedAt(pos)
+                val target = if (shouldMute) 0f else 1f
+                if (factor == target) {
+                    if (target == 1f) baseVolume = -1f
+                    continue
+                }
+                if (baseVolume < 0f) {
+                    // Capture user's volume before first mute;
+                    // restored exactly after.
+                    baseVolume = player.getVolume()
+                        .takeIf { it > 0f } ?: 1f
+                }
+                // ~150ms ramp, no pop.
+                factor = if (target < factor) {
+                    (factor - 0.34f).coerceAtLeast(0f)
+                } else {
+                    (factor + 0.34f).coerceAtMost(1f)
+                }
+                player.setVolume(baseVolume * factor)
+                if (factor == 1f) baseVolume = -1f
             }
         }
     }
@@ -3216,6 +3291,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             startKloudSceneSkip(instance)
             startKloudSkipIntro(stamps, instance)
             startKloudSongSkip(instance)
+            startKloudMuteWords(instance)
         }
 
         observe(viewModel.currentSubtitles) { (subtitles, instance) ->

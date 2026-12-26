@@ -228,6 +228,7 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudSongSkipMode = preferences.getString("kloud_song_skip_mode", "suggest")
     val kloudSongSensitivity = preferences.getString("kloud_song_sensitivity", "normal")
     val kloudSongForceStereo = preferences.getBoolean("kloud_song_force_stereo", false)
+    val kloudMuteVulgarAudio = preferences.getBoolean("kloud_mute_vulgar_audio", true)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

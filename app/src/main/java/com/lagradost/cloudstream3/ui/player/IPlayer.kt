@@ -224,6 +224,10 @@ interface IPlayer {
     /** Real measured download speed in Mbps (smoothed), null if no data yet */
     fun getDownloadSpeedMbps(): Double? = null
 
+    /** Kloud vulgar-word mute: player volume 0..1. */
+    fun getVolume(): Float = 1f
+    fun setVolume(volume: Float) {}
+
     fun seekTime(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
     fun seekTo(time: Long, source: PlayerEventSource = PlayerEventSource.UI)
 

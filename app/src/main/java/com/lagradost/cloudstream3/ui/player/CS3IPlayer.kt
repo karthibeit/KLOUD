@@ -215,6 +215,12 @@ class CS3IPlayer : IPlayer {
     override fun getBufferedPercentage(): Int? = exoPlayer?.bufferedPercentage
     override fun getBufferedPosition(): Long? = exoPlayer?.bufferedPosition
     override fun getDownloadSpeedMbps(): Double? = kloudSpeedMeter.mbps()
+    override fun getVolume(): Float = exoPlayer?.volume ?: 1f
+    override fun setVolume(volume: Float) {
+        // Note: bitstream passthrough to a receiver may
+        // ignore player volume; stereo/PCM always obeys.
+        exoPlayer?.volume = volume.coerceIn(0f, 1f)
+    }
     override fun getIsPlaying(): Boolean = isPlaying
     override fun getPlaybackSpeed(): Float = playBackSpeed
 
@@ -1507,6 +1513,15 @@ class CS3IPlayer : IPlayer {
                                 .joinToString(" ")
                             KloudSongSkip.LiveCues.onCue(
                                 cueText,
+                                exoPlayer?.currentPosition ?: 0L
+                            )
+                            // Kloud vulgar mute: original
+                            // (unfiltered) cue text + position.
+                            val rawCueText = cue.cues
+                                .mapNotNull { it.text?.toString() }
+                                .joinToString(" ")
+                            KloudSubtitleFilter.MuteState.onLiveCue(
+                                rawCueText,
                                 exoPlayer?.currentPosition ?: 0L
                             )
                         } catch (e: Exception) {

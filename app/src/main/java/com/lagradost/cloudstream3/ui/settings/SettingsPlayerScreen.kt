@@ -189,6 +189,12 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.subtitles_gear_24px),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudMuteVulgarAudio,
+                        title = "Mute vulgar audio",
+                        subtitle = "When subtitles contain a filtered word, also mute the audio for that word. Needs subtitles; stereo/PCM audio (passthrough may ignore volume)",
+                        icon = painterResource(R.drawable.subtitles_gear_24px),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudAlwaysStats,
                         title = "Always show buffer & speed",
                         subtitle = "Keep buffer health and download speed visible during playback",
