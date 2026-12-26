@@ -34,6 +34,24 @@ class LivePreviewTimeBar(val ctx: Context, attrs: AttributeSet) : PreviewTimeBar
         color = Color.parseColor("#FF5252")
         style = Paint.Style.FILL
     }
+    // Kloud song ranges: purple, distinct from red scenes.
+    private var songMarkers: List<Pair<Long, Long>> = emptyList()
+    private val songMarkerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#B388FF")
+        style = Paint.Style.FILL
+    }
+
+    fun setSongMarkers(ranges: List<Pair<Long, Long>>, durationMs: Long?) {
+        val newDuration = durationMs ?: 0L
+        if (ranges == songMarkers &&
+            newDuration == sceneMarkerDurationMs
+        ) {
+            return
+        }
+        songMarkers = ranges
+        if (newDuration > 0L) sceneMarkerDurationMs = newDuration
+        invalidate()
+    }
 
     /** Set flagged-scene ranges (startMs to endMs) + duration. */
     fun setSceneMarkers(
@@ -54,7 +72,11 @@ class LivePreviewTimeBar(val ctx: Context, attrs: AttributeSet) : PreviewTimeBar
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val duration = sceneMarkerDurationMs
-        if (sceneMarkers.isEmpty() || duration <= 0L) return
+        if ((sceneMarkers.isEmpty() && songMarkers.isEmpty()) ||
+            duration <= 0L
+        ) {
+            return
+        }
         val trackLeft = paddingLeft.toFloat()
         val trackRight = (width - paddingRight).toFloat()
         val trackWidth = trackRight - trackLeft
@@ -64,7 +86,11 @@ class LivePreviewTimeBar(val ctx: Context, attrs: AttributeSet) : PreviewTimeBar
         val markerHeight = 6f * resources.displayMetrics.density
         val centerY = height / 2f
         val rect = RectF()
-        for ((startMs, endMs) in sceneMarkers) {
+        // Songs first (purple), scenes (red) draw over them.
+        val allMarkers = songMarkers.map { it to songMarkerPaint } +
+            sceneMarkers.map { it to sceneMarkerPaint }
+        for ((range, paint) in allMarkers) {
+            val (startMs, endMs) = range
             val startFrac = (startMs.toFloat() / duration)
                 .coerceIn(0f, 1f)
             val endFrac = (endMs.toFloat() / duration)
@@ -82,7 +108,7 @@ class LivePreviewTimeBar(val ctx: Context, attrs: AttributeSet) : PreviewTimeBar
             )
             canvas.drawRoundRect(
                 rect, markerHeight / 2f, markerHeight / 2f,
-                sceneMarkerPaint
+                paint
             )
         }
     }

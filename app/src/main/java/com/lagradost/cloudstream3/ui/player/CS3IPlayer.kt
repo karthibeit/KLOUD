@@ -112,6 +112,7 @@ import com.lagradost.cloudstream3.utils.PLAYREADY_DRM_UUID
 import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.WIDEVINE_DRM_UUID
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
+import com.lagradost.cloudstream3.kloud.KloudSongSkip
 import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.SoftwareDecoding
@@ -1101,12 +1102,25 @@ class CS3IPlayer : IPlayer {
 
         private fun getTrackSelector(context: Context, maxVideoHeight: Int?, tunnelingEnabled : Boolean): TrackSelector {
             val trackSelector = DefaultTrackSelector(context)
+            // Kloud: optional force-stereo for song detection.
+            // Stereo/PCM output gives the analysis tap samples;
+            // surround bitstream passthrough bypasses it. User
+            // opt-in only — surround is lost when on.
+            val forceStereo = try {
+                AppSettings(context).player.kloudSongForceStereo.get() &&
+                    AppSettings(context).player.kloudSongSkipMode.get() != "off"
+            } catch (e: Exception) {
+                false
+            }
             trackSelector.parameters = trackSelector.buildUponParameters()
                 // This will not force higher quality videos to fail
                 // but will make the m3u8 pick the correct preferred
                 .setMaxVideoSize(Int.MAX_VALUE, maxVideoHeight ?: Int.MAX_VALUE)
                 .setPreferredAudioLanguage(null)
-                .setTunnelingEnabled(tunnelingEnabled)
+                .setTunnelingEnabled(tunnelingEnabled && !forceStereo)
+                .apply {
+                    if (forceStereo) setMaxAudioChannelCount(2)
+                }
                 .build()
             return trackSelector
         }
@@ -1346,6 +1360,12 @@ class CS3IPlayer : IPlayer {
                         restoreSavedSettings()
                         enabled = isCompressorEnabled
                     }
+                    // Kloud song detection tap: always in the
+                    // chain, analysis only when song skip is on.
+                    // PCM only — bitstream passthrough bypasses it.
+                    KloudSongSkip.AudioState.enabled =
+                        settings.player.kloudSongSkipMode.get() != "off"
+                    val musicTap = KloudMusicTapProcessor()
 
                     val audioDecoding = when (settings.player.audioSoftwareDecoding.get()) {
                         SoftwareDecoding.Automatic -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -1373,6 +1393,7 @@ class CS3IPlayer : IPlayer {
                             CustomRenderersFactory(
                                 context,
                                 compressor,
+                                musicTap = musicTap,
                                 audioDecoding = audioDecoding,
                                 videoDecoding = videoDecoding
                             ).apply {
@@ -1395,7 +1416,7 @@ class CS3IPlayer : IPlayer {
                                         .setEnableAudioOutputPlaybackParameters(
                                             enableAudioTrackPlaybackParams
                                         )
-                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
+                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor, musicTap))
                                         .build()
                                 }
                             }
@@ -1477,6 +1498,19 @@ class CS3IPlayer : IPlayer {
                         }
 
                         val combinedCues = styledBitmapCues + styledTextCues
+
+                        // Kloud song detection: live cue feed
+                        // (embedded subs have no file to pre-scan).
+                        try {
+                            val cueText = combinedCues
+                                .mapNotNull { it.text?.toString() }
+                                .joinToString(" ")
+                            KloudSongSkip.LiveCues.onCue(
+                                cueText,
+                                exoPlayer?.currentPosition ?: 0L
+                            )
+                        } catch (e: Exception) {
+                        }
 
                         subtitleHelper.subtitleView?.setCues(combinedCues)
                     }

@@ -23,6 +23,7 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 open class CustomRenderersFactory(
     context: Context,
     private val compressor: DynamicRangeCompressor? = null,
+    private val musicTap: KloudMusicTapProcessor? = null,
     private val videoDecoding : @ExtensionRendererMode Int,
     private val audioDecoding : @ExtensionRendererMode Int,
 ) : DefaultRenderersFactory(context) {
@@ -94,16 +95,21 @@ open class CustomRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink? {
         val activeCompressor = compressor
-            ?: return super.buildAudioSink(
+        if (activeCompressor == null && musicTap == null) {
+            return super.buildAudioSink(
                 context,
                 enableFloatOutput,
                 enableAudioTrackPlaybackParams
             )
+        }
 
         return DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor))
+            .setAudioProcessors(
+                listOfNotNull<AudioProcessor>(activeCompressor, musicTap)
+                    .toTypedArray()
+            )
             .build()
     }
 

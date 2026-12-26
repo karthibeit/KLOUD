@@ -340,6 +340,28 @@
                 tools:text="Skip Opening"
                 tools:visibility="visible" />
 
+            <!-- Kloud song skip suggestion (D-pad focusable) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/player_kloud_song_skip"
+                style="@style/VideoButtonTV"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginEnd="24dp"
+                android:layout_marginBottom="56dp"
+                android:backgroundTint="#7C4DFF"
+                android:elevation="24dp"
+                android:focusable="true"
+                android:maxLines="1"
+                android:nextFocusDown="@id/player_pause_play"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="🎵 Skip song"
+                android:textColor="@color/white"
+                android:textSize="16sp"
+                android:visibility="gone"
+                app:layout_constraintBottom_toTopOf="@+id/bottom_player_bar"
+                app:layout_constraintEnd_toEndOf="parent" />
+
             <FrameLayout
                 android:id="@+id/player_top_holder"
                 android:layout_width="match_parent"

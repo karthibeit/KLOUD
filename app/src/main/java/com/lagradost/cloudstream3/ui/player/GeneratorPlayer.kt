@@ -53,6 +53,7 @@ import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.cloudstream3.kloud.KloudCustomSkips
+import com.lagradost.cloudstream3.kloud.KloudSongSkip
 import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.LoadResponse.Companion.getAniListId
@@ -2447,6 +2448,313 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
     }
 
+
+    // ------------------------------------------------------------ Kloud song skip
+
+    private var kloudSongJob: Job? = null
+    private var kloudSongKey: String? = null
+
+    /**
+     * Song detection + skip suggestion. Signals, strongest
+     * first: (1) external subtitle pre-scan gives exact song
+     * ranges (purple seek segments, skip to exact end);
+     * (2) live subtitle cues (embedded subs); (3) audio-only
+     * music heuristic — NO subtitles needed, sustained high
+     * score suggests, end unknown so skip steps +30s until
+     * music detection stops. Suggest is the default; auto
+     * needs a higher audio confidence. Independent of kids
+     * mode/scene skip. Movies and episodes both (songs are
+     * in series too).
+     */
+    private fun startKloudSongSkip(instance: Int) {
+        val ctx = context ?: return
+        val settings = AppSettings(ctx).player
+        val mode = settings.kloudSongSkipMode.get()
+        KloudSongSkip.AudioState.enabled = mode != "off"
+        val response = viewModel.state.generatorState?.response ?: return
+        val key = "$instance|${response.name}|$mode|" +
+            settings.kloudSongSensitivity.get()
+        if (key == kloudSongKey && kloudSongJob?.isActive == true) return
+        kloudSongKey = key
+        kloudSongJob?.cancel()
+        val button = view?.findViewById<android.widget.Button>(
+            R.id.player_kloud_song_skip
+        )
+        button?.visibility = android.view.View.GONE
+        if (mode == "off") {
+            view?.findViewById<LivePreviewTimeBar>(R.id.exo_progress)
+                ?.setSongMarkers(emptyList(), null)
+            view?.findViewById<KloudThinProgressBar>(
+                R.id.player_kloud_thin_progress
+            )?.setSongMarkers(emptyList(), null)
+            return
+        }
+        KloudSongSkip.LiveCues.reset()
+        val (suggestScore, autoScore, sustainSec) =
+            KloudSongSkip.thresholds(settings.kloudSongSensitivity.get())
+        kloudSongJob = viewLifecycleOwner.lifecycleScope.launch {
+            var knownRanges: List<KloudSongSkip.SongRange> = emptyList()
+            var scannedSubUrl: String? = null
+            var lastScanCheckMs = 0L
+            var musicSinceWallMs = 0L
+            var cooldownUntilWallMs = 0L
+            var shownUntilWallMs = 0L
+            var autoSkippedRangeStart = -1L
+            var stepping = false
+            var stepCount = 0
+            var lastStepWallMs = 0L
+            var passthroughHintShown = false
+            var playingSinceWallMs = 0L
+            // What tapping the button does right now.
+            var buttonAction: (() -> Unit)? = null
+            button?.setOnClickListener {
+                buttonAction?.invoke()
+                button.visibility = android.view.View.GONE
+                shownUntilWallMs = 0L
+            }
+
+            fun showButton(label: String, action: () -> Unit) {
+                val b = button ?: return
+                b.text = label
+                buttonAction = action
+                if (b.visibility != android.view.View.VISIBLE) {
+                    b.visibility = android.view.View.VISIBLE
+                    b.bringToFront()
+                    // TV: D-pad must reach it. Phone: don't
+                    // steal touch focus.
+                    if (isLayout(TV)) b.requestFocus()
+                }
+                shownUntilWallMs =
+                    System.currentTimeMillis() + 8_000L
+            }
+
+            while (isActive) {
+                delay(500)
+                val pos = player.getPosition() ?: continue
+                val duration = player.getDuration()
+                val now = System.currentTimeMillis()
+                val paused =
+                    currentPlayerStatus == CSPlayerLoading.IsPaused
+                if (!paused && pos > 0L) {
+                    if (playingSinceWallMs == 0L) {
+                        playingSinceWallMs = now
+                    }
+                } else {
+                    playingSinceWallMs = 0L
+                }
+
+                // (1) Subtitle pre-scan when an external sub
+                // is selected; re-check periodically so a sub
+                // picked mid-playback gets scanned too.
+                if (now - lastScanCheckMs > 10_000L) {
+                    lastScanCheckMs = now
+                    val sub = try {
+                        player.getCurrentPreferredSubtitle()
+                    } catch (e: Exception) {
+                        null
+                    }
+                    if (sub != null &&
+                        sub.origin == SubtitleOrigin.URL &&
+                        sub.getFixedUrl() != scannedSubUrl
+                    ) {
+                        scannedSubUrl = sub.getFixedUrl()
+                        val ranges =
+                            kotlinx.coroutines.withContext(
+                                kotlinx.coroutines.Dispatchers.IO
+                            ) {
+                                try {
+                                    val client = okhttp3.OkHttpClient()
+                                    val req = okhttp3.Request.Builder()
+                                        .url(sub.getFixedUrl())
+                                        .apply {
+                                            sub.headers.forEach { (k, v) ->
+                                                header(k, v)
+                                            }
+                                        }
+                                        .build()
+                                    client.newCall(req).execute().use { r ->
+                                        val body = r.body?.string()
+                                            ?: return@use emptyList()
+                                        if (body.length > 3_000_000) {
+                                            emptyList()
+                                        } else {
+                                            KloudSongSkip
+                                                .songRangesFromSubtitle(body)
+                                        }
+                                    }
+                                } catch (e: Exception) {
+                                    emptyList()
+                                }
+                            }
+                        if (ranges.isNotEmpty()) {
+                            knownRanges = ranges
+                            showToast(
+                                "Kloud: ${ranges.size} song(s) found " +
+                                    "in subtitles (purple on seek bar)"
+                            )
+                        }
+                    }
+                }
+                if (knownRanges.isNotEmpty()) {
+                    val markers = knownRanges.map {
+                        it.startMs to it.endMs
+                    }
+                    view?.findViewById<LivePreviewTimeBar>(
+                        R.id.exo_progress
+                    )?.setSongMarkers(markers, duration)
+                    view?.findViewById<KloudThinProgressBar>(
+                        R.id.player_kloud_thin_progress
+                    )?.setSongMarkers(markers, duration)
+                }
+
+                // Passthrough hint, once per playback: song
+                // skip on, playing a while, but no PCM tap and
+                // no subtitle ranges to fall back on.
+                if (!passthroughHintShown &&
+                    playingSinceWallMs > 0L &&
+                    now - playingSinceWallMs > 20_000L &&
+                    !KloudSongSkip.AudioState.pcmActive &&
+                    knownRanges.isEmpty()
+                ) {
+                    passthroughHintShown = true
+                    showToast(
+                        "Kloud song detection needs stereo/PCM " +
+                            "audio — switch audio track/output " +
+                            "to stereo (surround passthrough " +
+                            "cannot be analyzed)"
+                    )
+                }
+
+                if (paused) continue
+
+                // Auto-dismiss suggestion after ~8s; ignoring
+                // it starts a 60s cooldown so it never nags
+                // through the whole song.
+                if (button?.visibility == android.view.View.VISIBLE &&
+                    shownUntilWallMs in 1..now
+                ) {
+                    button.visibility = android.view.View.GONE
+                    shownUntilWallMs = 0L
+                    cooldownUntilWallMs = now + 60_000L
+                    if (isLayout(TV)) {
+                        playerBinding?.playerPausePlay?.requestFocus()
+                    }
+                }
+
+                val inKnown = knownRanges.firstOrNull {
+                    pos in (it.startMs - 1_000L) until (it.endMs - 2_000L)
+                }
+                val liveCueSong = KloudSongSkip.LiveCues.inSong(pos)
+                val score = KloudSongSkip.AudioState.freshScore(now)
+                // Dialogue cues suppress audio-only detection
+                // (action scene with talking is not a song),
+                // unless score is very high.
+                val dialogueRecent =
+                    pos - KloudSongSkip.LiveCues.lastDialogueCueMs <
+                        6_000L &&
+                        KloudSongSkip.LiveCues.lastDialogueCueMs > 0L
+                val audioSong = score >= suggestScore &&
+                    (!dialogueRecent || score >= autoScore)
+                if (audioSong) {
+                    if (musicSinceWallMs == 0L) musicSinceWallMs = now
+                } else if (score < suggestScore - 0.12f) {
+                    musicSinceWallMs = 0L
+                }
+                val musicSustainedSec = if (musicSinceWallMs > 0L) {
+                    (now - musicSinceWallMs) / 1000
+                } else {
+                    0L
+                }
+
+                // Stepping mode: seek +30s every 2s while the
+                // song is still detected, stop when it ends.
+                // Used by auto (audio/cue) — "skip till music
+                // ends" without knowing the exact end.
+                if (stepping) {
+                    val stillSong = inKnown != null || liveCueSong ||
+                        score >= suggestScore - 0.08f
+                    if (!stillSong || stepCount >= 14) {
+                        stepping = false
+                        stepCount = 0
+                        cooldownUntilWallMs = now + 30_000L
+                        showToast("Kloud: song skipped")
+                    } else if (now - lastStepWallMs >= 2_000L) {
+                        lastStepWallMs = now
+                        stepCount++
+                        val target = inKnown?.endMs?.plus(500L)
+                            ?: (pos + 30_000L)
+                        player.seekTo(target)
+                        if (inKnown != null) {
+                            stepping = false
+                            stepCount = 0
+                        }
+                    }
+                    continue
+                }
+
+                when {
+                    inKnown != null -> {
+                        if (mode == "auto") {
+                            if (autoSkippedRangeStart !=
+                                inKnown.startMs
+                            ) {
+                                autoSkippedRangeStart = inKnown.startMs
+                                player.seekTo(inKnown.endMs + 500L)
+                                showToast("Kloud: song skipped")
+                            }
+                        } else if (now >= cooldownUntilWallMs) {
+                            val end = inKnown.endMs
+                            showButton("🎵 Song — Skip") {
+                                player.seekTo(end + 500L)
+                                cooldownUntilWallMs =
+                                    System.currentTimeMillis() + 30_000L
+                            }
+                        }
+                    }
+                    liveCueSong -> {
+                        if (mode == "auto") {
+                            stepping = true
+                            stepCount = 0
+                            lastStepWallMs = 0L
+                        } else if (now >= cooldownUntilWallMs) {
+                            showButton("🎵 Song — Skip +30s") {
+                                player.seekTo(
+                                    (player.getPosition() ?: pos) +
+                                        30_000L
+                                )
+                                // Re-suggest quickly if still
+                                // singing after the jump.
+                                cooldownUntilWallMs =
+                                    System.currentTimeMillis() + 3_000L
+                            }
+                        }
+                    }
+                    audioSong && musicSustainedSec >= sustainSec -> {
+                        // No-subtitle path: audio alone.
+                        if (mode == "auto" &&
+                            score >= autoScore &&
+                            musicSustainedSec >= sustainSec + 5
+                        ) {
+                            stepping = true
+                            stepCount = 0
+                            lastStepWallMs = 0L
+                        } else if (now >= cooldownUntilWallMs) {
+                            showButton("🎵 Song? — Skip +30s") {
+                                player.seekTo(
+                                    (player.getPosition() ?: pos) +
+                                        30_000L
+                                )
+                                cooldownUntilWallMs =
+                                    System.currentTimeMillis() + 3_000L
+                                musicSinceWallMs = 0L
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private var kloudIntroJob: Job? = null
     private var kloudIntroKey: String? = null
 
@@ -2907,6 +3215,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             player.addTimeStamps(stamps)
             startKloudSceneSkip(instance)
             startKloudSkipIntro(stamps, instance)
+            startKloudSongSkip(instance)
         }
 
         observe(viewModel.currentSubtitles) { (subtitles, instance) ->

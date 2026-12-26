@@ -34,6 +34,23 @@ class KloudThinProgressBar @JvmOverloads constructor(
         color = Color.parseColor("#FF5252")
         style = Paint.Style.FILL
     }
+    private var songMarkers: List<Pair<Long, Long>> = emptyList()
+    private val songMarkerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#B388FF")
+        style = Paint.Style.FILL
+    }
+
+    fun setSongMarkers(ranges: List<Pair<Long, Long>>, durationMs: Long?) {
+        val newDuration = durationMs ?: 0L
+        if (ranges == songMarkers &&
+            newDuration == sceneMarkerDurationMs
+        ) {
+            return
+        }
+        songMarkers = ranges
+        if (newDuration > 0L) sceneMarkerDurationMs = newDuration
+        invalidate()
+    }
 
     fun setProgress(fraction: Float) {
         val f = fraction.coerceIn(0f, 1f)
@@ -67,8 +84,15 @@ class KloudThinProgressBar @JvmOverloads constructor(
             canvas.drawRect(0f, 0f, w * progressFraction, h, progressPaint)
         }
         val duration = sceneMarkerDurationMs
-        if (sceneMarkers.isEmpty() || duration <= 0L) return
-        for ((startMs, endMs) in sceneMarkers) {
+        if ((sceneMarkers.isEmpty() && songMarkers.isEmpty()) ||
+            duration <= 0L
+        ) {
+            return
+        }
+        val allMarkers = songMarkers.map { it to songMarkerPaint } +
+            sceneMarkers.map { it to markerPaint }
+        for ((range, paint) in allMarkers) {
+            val (startMs, endMs) = range
             val startFrac = (startMs.toFloat() / duration)
                 .coerceIn(0f, 1f)
             val endFrac = (endMs.toFloat() / duration)
@@ -79,7 +103,7 @@ class KloudThinProgressBar @JvmOverloads constructor(
                 0f,
                 maxOf(w * endFrac, w * startFrac + 3f),
                 h,
-                markerPaint,
+                paint,
             )
         }
     }

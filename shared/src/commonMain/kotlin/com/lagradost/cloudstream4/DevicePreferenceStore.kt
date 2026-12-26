@@ -223,6 +223,11 @@ class PlayerPreferences(preferences: PreferenceStore) {
     // v3 key: resets position once so overlay lands bottom-right
     // (dead corner) for everyone; changeable in Settings after.
     val kloudStatsPosition = preferences.getString("kloud_stats_position_v3", "bottom_right")
+    // Song skip: off / suggest (default) / auto. Works with
+    // subtitles (exact ranges) and without (audio analysis).
+    val kloudSongSkipMode = preferences.getString("kloud_song_skip_mode", "suggest")
+    val kloudSongSensitivity = preferences.getString("kloud_song_sensitivity", "normal")
+    val kloudSongForceStereo = preferences.getBoolean("kloud_song_force_stereo", false)
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {

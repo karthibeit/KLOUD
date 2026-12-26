@@ -142,6 +142,34 @@ object SettingsPlayerScreen : SearchableSettings {
                         subtitle = "Auto-skip flagged scenes in movies using CringeMDB/Filmiway timestamps",
                         icon = painterResource(R.drawable.skip_next_24px),
                     ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.kloudSongSkipMode,
+                        title = "Song skip",
+                        subtitle = "Detect songs and suggest skipping. Works without subtitles (audio analysis); exact with subtitle song markers. Surround passthrough cannot be analyzed — use stereo/PCM audio",
+                        icon = painterResource(R.drawable.skip_next_24px),
+                        entries = mapOf(
+                            "off" to "Off",
+                            "suggest" to "Suggest (popup)",
+                            "auto" to "Auto-skip",
+                        ),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.kloudSongSensitivity,
+                        title = "Song detection sensitivity",
+                        subtitle = "Audio-only detection (no subtitles): higher = suggests sooner, more false alarms in action scenes",
+                        icon = painterResource(R.drawable.skip_next_24px),
+                        entries = mapOf(
+                            "low" to "Low (safer)",
+                            "normal" to "Normal",
+                            "high" to "High (sooner)",
+                        ),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = settings.player.kloudSongForceStereo,
+                        title = "Force stereo for song detection",
+                        subtitle = "Prefer stereo/PCM audio so songs can be analyzed. Surround sound is lost while on (applies on next playback)",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                    ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.player.kloudAutoTamilAudio,
                         title = "Auto Tamil audio",

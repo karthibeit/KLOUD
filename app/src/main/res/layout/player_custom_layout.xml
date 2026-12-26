@@ -697,6 +697,29 @@
                 tools:text="Skip Opening"
                 tools:visibility="visible" />
 
+            <!-- Kloud song skip suggestion -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/player_kloud_song_skip"
+                style="@style/NiceButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="112dp"
+                android:layout_marginEnd="24dp"
+                android:backgroundTint="#7C4DFF"
+                android:elevation="24dp"
+                android:focusable="true"
+                android:maxLines="1"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="🎵 Skip song"
+                android:textColor="@color/white"
+                android:visibility="gone"
+                app:cornerRadius="@dimen/rounded_button_radius"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@+id/player_top_holder"
+                app:strokeColor="@color/white"
+                app:strokeWidth="1dp" />
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
