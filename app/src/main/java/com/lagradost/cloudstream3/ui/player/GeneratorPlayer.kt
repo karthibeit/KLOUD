@@ -2510,7 +2510,7 @@ class GeneratorPlayer : FullScreenPlayer() {
             var buttonAction: (() -> Unit)? = null
             button?.setOnClickListener {
                 buttonAction?.invoke()
-                button.visibility = android.view.View.GONE
+                button?.visibility = android.view.View.GONE
                 shownUntilWallMs = 0L
             }
 
