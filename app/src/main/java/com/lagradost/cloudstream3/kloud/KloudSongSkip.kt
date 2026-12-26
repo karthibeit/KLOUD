@@ -49,7 +49,7 @@ object KloudSongSkip {
         val text = raw?.trim().orEmpty()
         if (text.isEmpty()) return CueKind.OTHER
         if (text.contains('♪') || text.contains('♫') ||
-            text.contains('🎵') || text.contains('🎶')
+            text.contains("🎵") || text.contains("🎶")
         ) {
             return CueKind.SONG
         }
