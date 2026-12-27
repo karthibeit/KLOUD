@@ -3,6 +3,8 @@ package com.lagradost.cloudstream3.kloud
 /**
  * Kloud subtitle profanity filter: vulgar words in text
  * subtitle cues are replaced with a fixed "****".
+ * 485 words: English + Tamil/Hindi/Malayalam/Telugu/
+ * Kannada transliterated + censored evasions (f*ck).
  *
  * Word-boundary aware and case-insensitive, so innocent words
  * that merely contain a listed substring ("class", "bass",
@@ -67,12 +69,109 @@ object KloudSubtitleFilter {
         "thevdiya", "thevidiya", "thevdiyaa",
         "otha", "ommala", "koothi", "sunni", "poolu",
         "mayiru", "punda", "baadu", "thayoli", "soothu",
-        "kenachuruken", "oombuda", "oombudaa"
+        "kenachuruken", "oombuda", "oombudaa",
+        // --- expanded list (Karthi: add more if known) ---
+        // English compounds / variants
+        "fuckery", "fucktard", "fuckstick", "fuckfest",
+        "fuckhole", "fucktoy", "fuckbag", "fuckoff",
+        "motherfuckin", "motherfucka", "muthafucka",
+        "mofo", "mofos", "shitshow", "shitstorm",
+        "shitstain", "shitbird", "shitfaced", "shitkicker",
+        "shitload", "shitloads", "shitton", "batshit",
+        "apeshit", "dogshit", "chickenshit", "bullshitter",
+        "bullshitting", "asswipe", "asshat", "assclown",
+        "assface", "assmunch", "assbag", "asslicker",
+        "asskisser", "butthole", "bitchass", "bitchface",
+        "sonofabitch", "dammit", "goddammit",
+        "pisshead", "pissflaps", "arsewipe", "arsebandit",
+        "knobhead", "bellend", "minge", "bloodyhell",
+        "wankstain", "dickbag", "dickface", "dickweed",
+        "dickwad", "dickhole", "cockbag", "cockface",
+        "cockhead", "cockwomble", "cockblock", "cockblocked",
+        "pussywhipped", "ballsack", "nutsack", "sleazeball",
+        "dirtbag", "douchecanoe", "shitcunt", "cuntface",
+        "cuntbag", "skank", "skanks", "skanky",
+        "manwhore", "fuckbuddy", "bootycall", "slutbag",
+        "whorehouse", "brothel", "pimp", "pimps", "pimping",
+        "perv", "pervs", "pervy", "lecher", "lecherous",
+        // sexual terms (explicit; anatomical like penis/vagina)
+        "anal", "fellatio", "cunnilingus", "rimjob",
+        "footjob", "titjob", "deepthroat", "gangbang",
+        "threesome", "foursome", "orgy", "bdsm",
+        "dildo", "vibrator", "buttplug", "ejaculate",
+        "ejaculation", "sperm", "testicle", "testicles",
+        "scrotum", "clitoris", "clit", "labia", "vulva",
+        "anus", "rectum", "titty", "boobies", "boob",
+        "jerkoff", "jackoff", "wankoff", "fap", "fapping",
+        "bukkake", "pornstar", "softcore", "sexting",
+        "sext", "dickpic", "aroused", "arousal",
+        "stripper", "strippers", "striptease", "lapdance",
+        "hookup", "hookups", "milf", "dilf", "gilf",
+        "queef", "queefing", "splooge", "spooge",
+        "jizzed", "cumshot", "cumslut", "incest",
+        "incestuous", "bestiality", "necrophilia",
+        "zoophilia", "molestation", "molesting",
+        "pedo", "pedos", "paedo", "nympho",
+        "nymphomaniac", "sexaddict", "sexfiend",
+        "sexmaniac", "sexpot", "sexbomb", "sexkitten",
+        "sexslave", "whoremonger",
+        // slurs (unambiguous tokens only)
+        "dyke", "dykes", "tranny", "trannies",
+        "spastic", "spaz", "kike", "gook",
+        "wetback", "beaner", "raghead", "towelhead",
+        "darkie", "halfbreed",
+        // censored / leet evasions in subs
+        "f*ck", "f**k", "f***", "f*cking", "f*cked",
+        "motherf*cker", "sh*t", "s**t", "bullsh*t",
+        "b*tch", "a**hole", "a**", "d*ck", "p*ssy",
+        "c*nt", "godd*mn", "d*mn", "f.u.c.k",
+        "s.h.i.t", "b.i.t.c.h", "fuk", "fck",
+        "phuck", "biatch", "a$$hole", "a$$",
+        "wtf", "stfu", "gtfo",
+        // Tamil spelling variants / more
+        "thevudiya", "thevidiyaa", "thevudiyaa",
+        "thevadiya", "thevdiyapaiya", "othaa", "ootha",
+        "ommaala", "ommalaa", "ommale", "koothiya",
+        "koothiyaa", "koothipaiya", "koodhi", "sunnii",
+        "sunnipunda", "sunnipundai", "mayir", "mayire",
+        "mayiraandi", "mayirandi", "pundai", "pundaachi",
+        "pundachi", "baada", "baadava", "baadavapaiya",
+        "thayolii", "thayoligal", "sootha", "soothaa",
+        "kenachurukken", "kenaichuruken", "oombu",
+        "oomburiya", "lavada", "lavade", "lavadai",
+        "mundam",
+        // Hindi (dubbed subs)
+        "chutiya", "chutiye", "chutiyapa", "chutiyagiri",
+        "bhosdike", "bhosdi", "bhosda", "bhosdika",
+        "bhosadike", "madarchod", "madarchood",
+        "behenchod", "behenchood", "behnchod",
+        "benchod", "bhenchod", "gaandu", "gandu",
+        "gaand", "lund", "loda", "lauda", "choot",
+        "chut", "chudai", "randi", "randwa",
+        "randibaaz", "randikhana", "harami", "haramkhor",
+        "kamina", "kameena", "kutiya", "bhadwa",
+        "bhadwe", "tatti",
+        // Malayalam
+        "myre", "myru", "myran", "poora", "poorimone",
+        "poorimol", "kunna", "kundi", "oomban",
+        "thevidichi", "kazhuveri", "koothichi",
+        // Telugu
+        "lanja", "lanjakoduka", "lanjakoduku",
+        "lanjakodaka", "lanjamunda", "dengudu", "dengu",
+        "modda", "pooku", "erripooku", "erripuka",
+        // Kannada
+        "sule", "sulemaga", "sulemagane", "bolimagane",
+        "bolimaga", "tullu", "thika"
     )
 
+    // Lookarounds instead of \b so censored forms ending in
+    // a non-word char ("f***", "a**") still match, while
+    // innocent words containing a listed substring stay safe.
     private val pattern: Regex = Regex(
-        "\\b(?:" + words.sortedByDescending { it.length }
-            .joinToString("|") { Regex.escape(it) } + ")\\b",
+        "(?<![A-Za-z0-9_])(?:" +
+            words.sortedByDescending { it.length }
+                .joinToString("|") { Regex.escape(it) } +
+            ")(?![A-Za-z0-9_])",
         RegexOption.IGNORE_CASE
     )
 

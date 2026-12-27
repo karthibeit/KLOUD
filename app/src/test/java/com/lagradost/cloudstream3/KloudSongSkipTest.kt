@@ -175,6 +175,44 @@ class KloudSongSkipTest {
     }
 
     @Test
+    fun `expanded vulgar list filters and spares innocent`() {
+        val f = KloudSubtitleFilter
+        // New English / mild kept / evasions.
+        assertEquals("****", f.filter("shitshow"))
+        assertEquals("****", f.filter("goddammit"))
+        assertEquals("****", f.filter("sexy"))
+        assertEquals("****", f.filter("hell"))
+        assertEquals("**** off", f.filter("f*** off"))
+        assertEquals("**** happens", f.filter("sh*t happens"))
+        assertEquals("****", f.filter("a**hole"))
+        assertEquals("****", f.filter("f.u.c.k"))
+        assertEquals("mother-****", f.filter("mother-fucker"))
+        // Indian transliterated: Tamil/Hindi/Malayalam/
+        // Telugu/Kannada.
+        assertEquals(
+            "dei **** paiya", f.filter("dei thevudiya paiya")
+        )
+        assertEquals("****", f.filter("lavada"))
+        assertEquals("****", f.filter("chutiya"))
+        assertEquals("****", f.filter("madarchod"))
+        assertEquals("****", f.filter("myre"))
+        assertEquals("****", f.filter("lanjakoduka"))
+        assertEquals("****", f.filter("sulemaga"))
+        // Innocent words containing listed substrings.
+        val innocent = listOf(
+            "class", "classic", "bass", "Scunthorpe",
+            "sexton", "cocktail", "assassin", "analysis",
+            "therapist", "peacock", "hello", "shell",
+            "damnation", "Essex", "embarrassment",
+            "grasshopper", "shellfish"
+        )
+        innocent.forEach {
+            assertEquals(it, f.filter(it))
+            assertTrue(!f.containsVulgar(it))
+        }
+    }
+
+    @Test
     fun `silence scores zero`() {
         val scorer = KloudSongSkip.MusicScorer()
         repeat(80) {
