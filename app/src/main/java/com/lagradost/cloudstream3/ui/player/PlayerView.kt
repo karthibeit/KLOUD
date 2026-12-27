@@ -574,13 +574,20 @@ class PlayerView @JvmOverloads constructor(
                 KloudVoiceBoost.State.targetStrength =
                     KloudVoiceBoost.strengthForLevel(next)
                 updateVoiceBoostButton(next)
+                // Diagnostic: show what audio actually
+                // reaches the processor, so passthrough
+                // (no processing possible) is obvious
+                // instead of silently sounding identical.
                 showToast(
                     "Voice boost: " + when (next) {
                         "low" -> "Low"
                         "medium" -> "Medium"
                         "high" -> "High"
                         else -> "Off"
-                    },
+                    } + if (next == "off") "" else
+                        " • " +
+                            KloudVoiceBoost.State
+                                .audioStateLabel(),
                     Toast.LENGTH_SHORT
                 )
             }

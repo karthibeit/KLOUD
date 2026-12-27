@@ -215,13 +215,16 @@ class KloudSongSkipTest {
 
     @Test
     fun `voice boost gains and limiter`() {
-        val g = KloudVoiceBoost.gains(0.85f)
-        assertTrue(g.midGain > 1.7f)
-        assertTrue(g.sideGain < 0.4f)
-        assertTrue(g.centerGain > 1.9f)
-        assertTrue(g.otherGain < 0.55f)
+        // v2.1 strong curve: voice must rise in absolute
+        // terms at High (old normalize cancelled the boost).
+        val g = KloudVoiceBoost.gains(1f)
+        assertTrue(g.midGain > 2.5f)
+        assertTrue(g.sideGain < 0.15f)
+        assertTrue(g.centerGain > 2.7f)
+        assertTrue(g.otherGain < 0.3f)
         assertTrue(g.lfeGain < g.otherGain)
-        assertTrue(g.normalize < 0.75f)
+        assertTrue(g.normalize > 0.75f)
+        assertTrue(g.midGain * g.normalize > 2f)
         val off = KloudVoiceBoost.gains(0f)
         assertEquals(1f, off.midGain, 0.001f)
         assertEquals(1f, off.sideGain, 0.001f)
@@ -247,7 +250,7 @@ class KloudSongSkipTest {
         var centerOut = 0f
         repeat(4800) {
             val frame = floatArrayOf(0.3f, 0.3f)
-            dsp.processFrame(frame, 0.85f)
+            dsp.processFrame(frame, 1f)
             centerOut = frame[0]
         }
         assertTrue("center $centerOut", centerOut > 0.3f)
@@ -256,7 +259,7 @@ class KloudSongSkipTest {
         var sideOut = 0f
         repeat(4800) {
             val frame = floatArrayOf(0.3f, -0.3f)
-            dsp.processFrame(frame, 0.85f)
+            dsp.processFrame(frame, 1f)
             sideOut = frame[0]
         }
         assertTrue("side $sideOut", sideOut < 0.15f)
@@ -276,7 +279,7 @@ class KloudSongSkipTest {
         repeat(4800) {
             // FL FR FC LFE BL BR all at 0.3
             val frame = floatArrayOf(0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f)
-            dsp.processFrame(frame, 0.85f)
+            dsp.processFrame(frame, 1f)
             front = frame[0]
             center = frame[2]
             lfe = frame[3]
@@ -285,6 +288,57 @@ class KloudSongSkipTest {
         assertTrue("front $front", front < 0.3f)
         assertTrue("lfe $lfe", lfe < front)
         assertTrue(center > front * 2f)
+    }
+
+    @Test
+    fun `voice boost high audible db change`() {
+        // Synthetic: center voice 1kHz vs wide music
+        // (L=-R 180Hz). High must lift voice >+6dB RMS and
+        // drop wide music <-15dB RMS (mirror-measured
+        // +8.4dB / -20.4dB).
+        fun rmsDb(mode: String): Double {
+            val dsp = KloudVoiceBoost.Dsp(48000)
+            var ein = 0.0
+            var eout = 0.0
+            for (i in 0 until 96000) {
+                val t = i / 48000.0
+                val frame = if (mode == "voice") {
+                    val v = (0.25 * sin(2 * PI * 1000 * t))
+                        .toFloat()
+                    floatArrayOf(v, v)
+                } else {
+                    val m = (0.35 * sin(2 * PI * 180 * t))
+                        .toFloat()
+                    floatArrayOf(m, -m)
+                }
+                val inL = frame[0]
+                dsp.processFrame(frame, 1f)
+                if (i > 24000) {
+                    ein += inL * inL
+                    eout += frame[0] * frame[0]
+                }
+            }
+            return 10 * kotlin.math.log10(eout / ein)
+        }
+        assertTrue("voice ${rmsDb("voice")}", rmsDb("voice") > 6.0)
+        assertTrue("music ${rmsDb("music")}", rmsDb("music") < -15.0)
+        // Diagnostic label for the player toast.
+        KloudVoiceBoost.State.pcmActive = true
+        KloudVoiceBoost.State.channelCount = 2
+        assertEquals(
+            "Stereo PCM",
+            KloudVoiceBoost.State.audioStateLabel()
+        )
+        KloudVoiceBoost.State.channelCount = 6
+        assertEquals(
+            "5.1 PCM",
+            KloudVoiceBoost.State.audioStateLabel()
+        )
+        KloudVoiceBoost.State.pcmActive = false
+        assertTrue(
+            KloudVoiceBoost.State.audioStateLabel()
+                .startsWith("Passthrough")
+        )
     }
 
     @Test

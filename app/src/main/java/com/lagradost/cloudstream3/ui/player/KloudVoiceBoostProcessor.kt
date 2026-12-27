@@ -25,7 +25,7 @@ import kotlin.math.abs
 class KloudVoiceBoostProcessor : AudioProcessor {
 
     private var format = AudioFormat.NOT_SET
-    private var isFloat = false
+    private var encoding = C.ENCODING_INVALID
     private var sampleRate = 48000
     private var channelCount = 2
     private var outputBuffer: ByteBuffer = AudioProcessor.EMPTY_BUFFER
@@ -36,24 +36,99 @@ class KloudVoiceBoostProcessor : AudioProcessor {
 
     override fun configure(inputAudioFormat: AudioFormat): AudioFormat {
         format = inputAudioFormat
-        if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
-            inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
-        ) {
-            isFloat = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
+        encoding = inputAudioFormat.encoding
+        // All PCM depths, not just 16-bit/float: FFmpeg-decoded
+        // DTS/TrueHD/FLAC can arrive as 24/32-bit, which used
+        // to be a silent no-op (isActive false, no processing,
+        // no hint). Bitstream encodings (AC3/DTS raw) still
+        // bypass processors entirely in passthrough.
+        if (isPcm(encoding)) {
             sampleRate = inputAudioFormat.sampleRate
             channelCount = inputAudioFormat.channelCount.coerceAtLeast(1)
             dsp = KloudVoiceBoost.Dsp(sampleRate)
             KloudVoiceBoost.State.pcmActive = true
+            KloudVoiceBoost.State.formatKnown = true
+            KloudVoiceBoost.State.channelCount = channelCount
+            KloudVoiceBoost.State.encodingLabel =
+                encodingLabel(encoding)
         } else {
             KloudVoiceBoost.State.pcmActive = false
+            KloudVoiceBoost.State.formatKnown = true
+            KloudVoiceBoost.State.channelCount =
+                inputAudioFormat.channelCount
+            KloudVoiceBoost.State.encodingLabel =
+                encodingLabel(encoding)
         }
         return inputAudioFormat
     }
 
     override fun isActive(): Boolean =
-        format != AudioFormat.NOT_SET &&
-            (format.encoding == C.ENCODING_PCM_16BIT ||
-                format.encoding == C.ENCODING_PCM_FLOAT)
+        format != AudioFormat.NOT_SET && isPcm(format.encoding)
+
+    private fun isPcm(enc: Int): Boolean =
+        enc == C.ENCODING_PCM_8BIT ||
+            enc == C.ENCODING_PCM_16BIT ||
+            enc == C.ENCODING_PCM_24BIT ||
+            enc == C.ENCODING_PCM_32BIT ||
+            enc == C.ENCODING_PCM_FLOAT
+
+    private fun encodingLabel(enc: Int): String = when (enc) {
+        C.ENCODING_PCM_8BIT -> "PCM 8-bit"
+        C.ENCODING_PCM_16BIT -> "PCM 16-bit"
+        C.ENCODING_PCM_24BIT -> "PCM 24-bit"
+        C.ENCODING_PCM_32BIT -> "PCM 32-bit"
+        C.ENCODING_PCM_FLOAT -> "PCM float"
+        else -> "bitstream"
+    }
+
+    private val bytesPerSample: Int
+        get() = when (encoding) {
+            C.ENCODING_PCM_8BIT -> 1
+            C.ENCODING_PCM_24BIT -> 3
+            C.ENCODING_PCM_32BIT,
+            C.ENCODING_PCM_FLOAT -> 4
+            else -> 2
+        }
+
+    private fun readSample(input: ByteBuffer): Float =
+        when (encoding) {
+            C.ENCODING_PCM_FLOAT -> input.getFloat()
+            C.ENCODING_PCM_8BIT ->
+                ((input.get().toInt() and 0xFF) - 128) / 128f
+            C.ENCODING_PCM_24BIT -> {
+                val b0 = input.get().toInt() and 0xFF
+                val b1 = input.get().toInt() and 0xFF
+                val b2 = input.get().toInt() // sign byte
+                ((b2 shl 16) or (b1 shl 8) or b0) / 8388608f
+            }
+            C.ENCODING_PCM_32BIT -> input.getInt() / 2147483648f
+            else -> input.getShort() / 32768f
+        }
+
+    private fun writeSample(out: ByteBuffer, v: Float) {
+        when (encoding) {
+            C.ENCODING_PCM_FLOAT -> out.putFloat(v)
+            C.ENCODING_PCM_8BIT -> out.put(
+                ((v * 127f).toInt().coerceIn(-128, 127) + 128)
+                    .toByte()
+            )
+            C.ENCODING_PCM_24BIT -> {
+                val i = (v * 8388607f).toInt()
+                    .coerceIn(-8388608, 8388607)
+                out.put((i and 0xFF).toByte())
+                out.put(((i shr 8) and 0xFF).toByte())
+                out.put(((i shr 16) and 0xFF).toByte())
+            }
+            C.ENCODING_PCM_32BIT -> out.putInt(
+                (v * 2147483647f).toLong()
+                    .coerceIn(-2147483648L, 2147483647L).toInt()
+            )
+            else -> out.putShort(
+                (v * 32767f).toInt()
+                    .coerceIn(-32768, 32767).toShort()
+            )
+        }
+    }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         if (!inputBuffer.hasRemaining()) return
@@ -80,7 +155,6 @@ class KloudVoiceBoostProcessor : AudioProcessor {
     }
 
     private fun process(input: ByteBuffer, out: ByteBuffer, target: Float) {
-        val bytesPerSample = if (isFloat) 4 else 2
         val frameCount = input.remaining() /
             (channelCount * bytesPerSample)
         val frame = FloatArray(channelCount)
@@ -88,11 +162,7 @@ class KloudVoiceBoostProcessor : AudioProcessor {
         val step = 1f / (sampleRate * 0.25f)
         repeat(frameCount) {
             for (ch in 0 until channelCount) {
-                frame[ch] = if (isFloat) {
-                    input.getFloat()
-                } else {
-                    input.getShort() / 32768f
-                }
+                frame[ch] = readSample(input)
             }
             if (abs(currentStrength - target) > step) {
                 currentStrength +=
@@ -102,13 +172,7 @@ class KloudVoiceBoostProcessor : AudioProcessor {
             }
             dsp.processFrame(frame, currentStrength)
             for (ch in 0 until channelCount) {
-                if (isFloat) {
-                    out.putFloat(frame[ch])
-                } else {
-                    val v = (frame[ch] * 32767f)
-                        .toInt().coerceIn(-32768, 32767)
-                    out.putShort(v.toShort())
-                }
+                writeSample(out, frame[ch])
             }
         }
         // Trailing partial frame bytes, if any: copy raw.
@@ -138,8 +202,12 @@ class KloudVoiceBoostProcessor : AudioProcessor {
     override fun reset() {
         flush()
         format = AudioFormat.NOT_SET
+        encoding = C.ENCODING_INVALID
         currentStrength = 0f
         KloudVoiceBoost.State.pcmActive = false
+        KloudVoiceBoost.State.formatKnown = false
+        KloudVoiceBoost.State.channelCount = 0
+        KloudVoiceBoost.State.encodingLabel = ""
     }
 
     private fun replaceOutputBuffer(size: Int): ByteBuffer {
