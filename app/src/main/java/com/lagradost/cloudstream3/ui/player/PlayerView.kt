@@ -54,6 +54,7 @@ import com.lagradost.cloudstream3.CommonActivity.screenWidth
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.ErrorLoadingException
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.kloud.KloudVoiceBoost
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.ui.player.live.LivePreviewTimeBar
@@ -197,6 +198,9 @@ class PlayerView @JvmOverloads constructor(
     var playerSubtitleToggle: ImageView? = null
     var playerStatsOverlayToggle: ImageView? = null
     var playerMarkSkip: ImageView? = null
+    var playerVoiceBoost: View? = null
+    var playerVoiceBoostIcon: ImageView? = null
+    var playerVoiceBoostLevel: TextView? = null
     var playerBufferHealth: TextView? = null
     var playerDownloadSpeed: TextView? = null
     var playerKloudStatsOverlay: android.view.View? = null
@@ -283,6 +287,11 @@ class PlayerView @JvmOverloads constructor(
         playerSubtitleToggle = root.findViewById(R.id.player_subtitle_toggle)
         playerStatsOverlayToggle = root.findViewById(R.id.player_stats_overlay_toggle)
         playerMarkSkip = root.findViewById(R.id.player_mark_skip)
+        playerVoiceBoost = root.findViewById(R.id.player_voice_boost)
+        playerVoiceBoostIcon =
+            root.findViewById(R.id.player_voice_boost_icon)
+        playerVoiceBoostLevel =
+            root.findViewById(R.id.player_voice_boost_level)
         playerBufferHealth = root.findViewById(R.id.player_buffer_health)
         playerDownloadSpeed = root.findViewById(R.id.player_download_speed)
         playerKloudStatsOverlay = root.findViewById(R.id.player_kloud_stats_overlay)
@@ -360,6 +369,16 @@ class PlayerView @JvmOverloads constructor(
                 else R.drawable.kloud_icon_chip_off
             )
         }
+        // Kloud: voice boost / background less button state.
+        // Same pref as Settings -> Player -> Kloud; this 1s
+        // tick syncs Settings -> player, tap syncs back.
+        // Processor reads targetStrength per buffer, so both
+        // directions apply live.
+        val voiceLevel = prefs?.kloudVoiceBoostLevel?.get()
+            ?: "off"
+        KloudVoiceBoost.State.targetStrength =
+            KloudVoiceBoost.strengthForLevel(voiceLevel)
+        updateVoiceBoostButton(voiceLevel)
         playerKloudStatsOverlay?.apply {
             // Dead-corner fixed position (default bottom-right):
             // tight 12dp corner margins, never lifts/moves when
@@ -527,6 +546,76 @@ class PlayerView @JvmOverloads constructor(
         }
     }
 
+    // Kloud: voice boost / background less in the player row
+    // (after bookmark, before Lock/Skip OP). Tap cycles
+    // Off -> Low -> Medium -> High -> Off. Same pref as
+    // Settings -> Player -> Kloud, synced both ways,
+    // persisted; processor reads targetStrength per buffer
+    // so the change is live. Passthrough bitstream still
+    // cycles; the one-time stereo hint logic is unchanged.
+    private fun setupVoiceBoostToggle() {
+        playerVoiceBoost?.setOnClickListener {
+            val next = try {
+                val pref = AppSettings(context).player
+                    .kloudVoiceBoostLevel
+                val nextLevel = when (pref.get()) {
+                    "low" -> "medium"
+                    "medium" -> "high"
+                    "high" -> "off"
+                    else -> "low"
+                }
+                pref.set(nextLevel)
+                nextLevel
+            } catch (e: Exception) {
+                // Settings unavailable: leave level as-is.
+                null
+            }
+            if (next != null) {
+                KloudVoiceBoost.State.targetStrength =
+                    KloudVoiceBoost.strengthForLevel(next)
+                updateVoiceBoostButton(next)
+                showToast(
+                    "Voice boost: " + when (next) {
+                        "low" -> "Low"
+                        "medium" -> "Medium"
+                        "high" -> "High"
+                        else -> "Off"
+                    },
+                    Toast.LENGTH_SHORT
+                )
+            }
+            callbacks?.onPlayerInteraction()
+        }
+    }
+
+    /** Dimmed Off; indigo chip + 1/2/3 badge for levels. */
+    private fun updateVoiceBoostButton(level: String) {
+        val badge = when (level) {
+            "low" -> "1"
+            "medium" -> "2"
+            "high" -> "3"
+            else -> null
+        }
+        playerVoiceBoost?.apply {
+            contentDescription = "Voice boost " + when (level) {
+                "low" -> "low"
+                "medium" -> "medium"
+                "high" -> "high"
+                else -> "off"
+            }
+            setBackgroundResource(
+                if (badge != null) R.drawable.kloud_icon_chip_on
+                else R.drawable.kloud_icon_chip_off
+            )
+        }
+        playerVoiceBoostIcon?.alpha =
+            if (badge != null) 1f else 0.55f
+        playerVoiceBoostLevel?.apply {
+            text = badge ?: ""
+            isVisible = badge != null
+        }
+    }
+
     /** Kloud: pending custom-skip start marked -> icon lit. */
     fun setKloudMarkPending(pending: Boolean) {
         playerMarkSkip?.apply {
@@ -546,6 +635,7 @@ class PlayerView @JvmOverloads constructor(
     fun initialize() {
         setupStatsOverlayToggle()
         setupSubtitleToggle()
+        setupVoiceBoostToggle()
         setKloudMarkPending(false)
         playerMarkSkip?.setOnClickListener {
             callbacks?.onKloudMarkSkip()
