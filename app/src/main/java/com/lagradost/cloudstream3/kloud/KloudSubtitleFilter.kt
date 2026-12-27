@@ -126,7 +126,7 @@ object KloudSubtitleFilter {
         "b*tch", "a**hole", "a**", "d*ck", "p*ssy",
         "c*nt", "godd*mn", "d*mn", "f.u.c.k",
         "s.h.i.t", "b.i.t.c.h", "fuk", "fck",
-        "phuck", "biatch", "a$$hole", "a$$",
+        "phuck", "biatch", "a\$\$hole", "a\$\$",
         "wtf", "stfu", "gtfo",
         // Tamil spelling variants / more
         "thevudiya", "thevidiyaa", "thevudiyaa",
