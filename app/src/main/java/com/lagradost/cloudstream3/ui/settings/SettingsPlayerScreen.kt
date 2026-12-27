@@ -260,6 +260,18 @@ object SettingsPlayerScreen : SearchableSettings {
                         icon = painterResource(R.drawable.play_arrow_24px),
                     ),
                     Preference.PreferenceItem.ListPreference(
+                        preference = settings.player.kloudVoiceBoostLevel,
+                        title = "Voice boost / background less",
+                        subtitle = "Boost dialogue and reduce music/background (stereo: center voice up, wide music down; 5.1: center channel up). Needs stereo/PCM audio — surround passthrough cannot be processed, switch audio track/output to stereo",
+                        icon = painterResource(R.drawable.play_arrow_24px),
+                        entries = mapOf(
+                            "off" to "Off",
+                            "low" to "Low",
+                            "medium" to "Medium",
+                            "high" to "High",
+                        ),
+                    ),
+                    Preference.PreferenceItem.ListPreference(
                         preference = settings.player.kloudSubOffsetMs,
                         title = "Subtitle offset (default)",
                         subtitle = "Applied at playback start; adjust live in player",

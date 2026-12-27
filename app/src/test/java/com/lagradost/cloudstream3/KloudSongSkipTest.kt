@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3
 
 import com.lagradost.cloudstream3.kloud.KloudSongSkip
 import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
+import com.lagradost.cloudstream3.kloud.KloudVoiceBoost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -210,6 +211,80 @@ class KloudSongSkipTest {
             assertEquals(it, f.filter(it))
             assertTrue(!f.containsVulgar(it))
         }
+    }
+
+    @Test
+    fun `voice boost gains and limiter`() {
+        val g = KloudVoiceBoost.gains(0.85f)
+        assertTrue(g.midGain > 1.7f)
+        assertTrue(g.sideGain < 0.4f)
+        assertTrue(g.centerGain > 1.9f)
+        assertTrue(g.otherGain < 0.55f)
+        assertTrue(g.lfeGain < g.otherGain)
+        assertTrue(g.normalize < 0.75f)
+        val off = KloudVoiceBoost.gains(0f)
+        assertEquals(1f, off.midGain, 0.001f)
+        assertEquals(1f, off.sideGain, 0.001f)
+        assertEquals(0f, KloudVoiceBoost.strengthForLevel("off"), 0.001f)
+        assertTrue(
+            KloudVoiceBoost.strengthForLevel("high") >
+                KloudVoiceBoost.strengthForLevel("medium")
+        )
+        assertTrue(
+            KloudVoiceBoost.strengthForLevel("medium") >
+                KloudVoiceBoost.strengthForLevel("low")
+        )
+        // Soft limiter: linear below knee, capped below 1.
+        assertEquals(0.5f, KloudVoiceBoost.softLimit(0.5f), 0.001f)
+        assertTrue(KloudVoiceBoost.softLimit(3f) < 1f)
+        assertTrue(KloudVoiceBoost.softLimit(-3f) > -1f)
+    }
+
+    @Test
+    fun `voice boost stereo center up side down`() {
+        val dsp = KloudVoiceBoost.Dsp(48000)
+        // Pure center dialogue (L == R): boosted.
+        var centerOut = 0f
+        repeat(4800) {
+            val frame = floatArrayOf(0.3f, 0.3f)
+            dsp.processFrame(frame, 0.85f)
+            centerOut = frame[0]
+        }
+        assertTrue("center $centerOut", centerOut > 0.3f)
+        // Pure side music (L == -R): attenuated hard.
+        dsp.reset()
+        var sideOut = 0f
+        repeat(4800) {
+            val frame = floatArrayOf(0.3f, -0.3f)
+            dsp.processFrame(frame, 0.85f)
+            sideOut = frame[0]
+        }
+        assertTrue("side $sideOut", sideOut < 0.15f)
+        // Strength 0: untouched.
+        val frame = floatArrayOf(0.3f, -0.2f)
+        dsp.processFrame(frame, 0f)
+        assertEquals(0.3f, frame[0], 0.001f)
+        assertEquals(-0.2f, frame[1], 0.001f)
+    }
+
+    @Test
+    fun `voice boost 5-1 center up others down`() {
+        val dsp = KloudVoiceBoost.Dsp(48000)
+        var center = 0f
+        var front = 0f
+        var lfe = 0f
+        repeat(4800) {
+            // FL FR FC LFE BL BR all at 0.3
+            val frame = floatArrayOf(0.3f, 0.3f, 0.3f, 0.3f, 0.3f, 0.3f)
+            dsp.processFrame(frame, 0.85f)
+            front = frame[0]
+            center = frame[2]
+            lfe = frame[3]
+        }
+        assertTrue("center $center", center > 0.3f)
+        assertTrue("front $front", front < 0.3f)
+        assertTrue("lfe $lfe", lfe < front)
+        assertTrue(center > front * 2f)
     }
 
     @Test

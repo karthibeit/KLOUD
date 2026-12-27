@@ -54,6 +54,7 @@ import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.isEpisodeBased
 import com.lagradost.cloudstream3.kloud.KloudCustomSkips
 import com.lagradost.cloudstream3.kloud.KloudSongSkip
+import com.lagradost.cloudstream3.kloud.KloudVoiceBoost
 import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import com.lagradost.cloudstream3.kloud.KloudSafety
 import com.lagradost.cloudstream3.LoadResponse
@@ -2472,6 +2473,12 @@ class GeneratorPlayer : FullScreenPlayer() {
         val settings = AppSettings(ctx).player
         val mode = settings.kloudSongSkipMode.get()
         KloudSongSkip.AudioState.enabled = mode != "off"
+        // Dialogue Boost v2 level (voice up, background
+        // down); processor ramps to it live. PCM only.
+        KloudVoiceBoost.State.targetStrength =
+            KloudVoiceBoost.strengthForLevel(
+                settings.kloudVoiceBoostLevel.get()
+            )
         val response = viewModel.state.generatorState?.response ?: return
         val key = "$instance|${response.name}|$mode|" +
             settings.kloudSongSensitivity.get()
@@ -2627,6 +2634,23 @@ class GeneratorPlayer : FullScreenPlayer() {
                 // Passthrough hint, once per playback: song
                 // skip on, playing a while, but no PCM tap and
                 // no subtitle ranges to fall back on.
+                // Voice boost passthrough hint (same pattern):
+                // level on, playing a while, but no PCM reaches
+                // the processor (bitstream passthrough).
+                if (!passthroughHintShown &&
+                    KloudVoiceBoost.State.targetStrength > 0f &&
+                    playingSinceWallMs > 0L &&
+                    now - playingSinceWallMs > 20_000L &&
+                    !KloudVoiceBoost.State.pcmActive
+                ) {
+                    passthroughHintShown = true
+                    showToast(
+                        "Kloud voice boost needs stereo/PCM " +
+                            "audio — switch audio track/output " +
+                            "to stereo (surround passthrough " +
+                            "cannot be processed)"
+                    )
+                }
                 if (!passthroughHintShown &&
                     playingSinceWallMs > 0L &&
                     now - playingSinceWallMs > 20_000L &&

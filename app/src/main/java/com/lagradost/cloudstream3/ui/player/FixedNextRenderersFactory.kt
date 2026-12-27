@@ -24,6 +24,7 @@ open class CustomRenderersFactory(
     context: Context,
     private val compressor: DynamicRangeCompressor? = null,
     private val musicTap: KloudMusicTapProcessor? = null,
+    private val voiceBoost: KloudVoiceBoostProcessor? = null,
     private val videoDecoding : @ExtensionRendererMode Int,
     private val audioDecoding : @ExtensionRendererMode Int,
 ) : DefaultRenderersFactory(context) {
@@ -95,7 +96,7 @@ open class CustomRenderersFactory(
         enableAudioTrackPlaybackParams: Boolean
     ): AudioSink? {
         val activeCompressor = compressor
-        if (activeCompressor == null && musicTap == null) {
+        if (activeCompressor == null && musicTap == null && voiceBoost == null) {
             return super.buildAudioSink(
                 context,
                 enableFloatOutput,
@@ -107,7 +108,7 @@ open class CustomRenderersFactory(
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
             .setAudioProcessors(
-                listOfNotNull<AudioProcessor>(activeCompressor, musicTap)
+                listOfNotNull<AudioProcessor>(activeCompressor, voiceBoost, musicTap)
                     .toTypedArray()
             )
             .build()

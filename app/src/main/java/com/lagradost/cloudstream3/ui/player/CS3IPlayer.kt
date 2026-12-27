@@ -113,6 +113,7 @@ import com.lagradost.cloudstream3.utils.SubtitleHelper.fromTagToLanguageName
 import com.lagradost.cloudstream3.utils.WIDEVINE_DRM_UUID
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
 import com.lagradost.cloudstream3.kloud.KloudSongSkip
+import com.lagradost.cloudstream3.kloud.KloudVoiceBoost
 import com.lagradost.cloudstream3.kloud.KloudSubtitleFilter
 import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.SoftwareDecoding
@@ -1372,6 +1373,15 @@ class CS3IPlayer : IPlayer {
                     KloudSongSkip.AudioState.enabled =
                         settings.player.kloudSongSkipMode.get() != "off"
                     val musicTap = KloudMusicTapProcessor()
+                    // Kloud Dialogue Boost v2: voice up,
+                    // music/background down. Always in chain;
+                    // strength 0 = plain copy, level changes
+                    // ramp live. PCM only (passthrough bypass).
+                    KloudVoiceBoost.State.targetStrength =
+                        KloudVoiceBoost.strengthForLevel(
+                            settings.player.kloudVoiceBoostLevel.get()
+                        )
+                    val voiceBoost = KloudVoiceBoostProcessor()
 
                     val audioDecoding = when (settings.player.audioSoftwareDecoding.get()) {
                         SoftwareDecoding.Automatic -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
@@ -1400,6 +1410,7 @@ class CS3IPlayer : IPlayer {
                                 context,
                                 compressor,
                                 musicTap = musicTap,
+                                voiceBoost = voiceBoost,
                                 audioDecoding = audioDecoding,
                                 videoDecoding = videoDecoding
                             ).apply {
@@ -1422,7 +1433,7 @@ class CS3IPlayer : IPlayer {
                                         .setEnableAudioOutputPlaybackParameters(
                                             enableAudioTrackPlaybackParams
                                         )
-                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor, musicTap))
+                                        .setAudioProcessors(arrayOf<AudioProcessor>(activeCompressor, voiceBoost, musicTap))
                                         .build()
                                 }
                             }

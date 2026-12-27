@@ -229,6 +229,9 @@ class PlayerPreferences(preferences: PreferenceStore) {
     val kloudSongSensitivity = preferences.getString("kloud_song_sensitivity", "normal")
     val kloudSongForceStereo = preferences.getBoolean("kloud_song_force_stereo", false)
     val kloudMuteVulgarAudio = preferences.getBoolean("kloud_mute_vulgar_audio", true)
+    // Dialogue Boost v2: voice up, music/background down.
+    // off / low / medium / high. PCM (stereo) only.
+    val kloudVoiceBoostLevel = preferences.getString("kloud_voice_boost_level", "off")
 }
 
 class GeneralPreferences(preferences: PreferenceStore) {
